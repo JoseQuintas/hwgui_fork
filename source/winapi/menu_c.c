@@ -6,7 +6,7 @@
  *
  * Copyright 2001 Alexander S.Kresin <alex@kresin.ru>
  * www - http://www.kresin.ru
-*/
+ */
 
 #define OEMRESOURCE
 #include "hwingui.h"
@@ -24,14 +24,461 @@
 
 #define  FLAG_DISABLED   1
 
+/* >>> MENU-FONT-BITMAP >>> ---------------------------------------------------
+ * Owner-draw menu items with customizable font, size and bitmap.
+ *
+ * Win32 does not allow changing the font of a standard menu item. The only
+ * way to control font/size is to convert the item to MFT_OWNERDRAW and draw
+ * it in WM_MEASUREITEM/WM_DRAWITEM. Bitmaps can still go through the native
+ * MIIM_BITMAP path, but here they are also supported in owner-draw mode so
+ * that font + icon can be combined in the same item.
+ *
+ * Flow:
+ *   1. PRG calls HWG_SETMENUFONT( cFace, nSize, nWeight, lItalic ) once to
+ *      set the default font used by all owner-draw items that do not carry
+ *      their own font.
+ *   2. When the MENUITEM command includes FONT and/or BITMAP, HWG__ADDMENUITEM
+ *      receives those extra parameters and calls hwg_SetMenuItemStyle() to
+ *      mark the newly inserted item as MFT_OWNERDRAW and store its metadata.
+ *   3. window.c intercepts WM_MEASUREITEM/WM_DRAWITEM in s_MainWndProc,
+ *      s_FrameWndProc and s_MDIChildWndProc and calls
+ *      hwg_OnMenuMeasureItem() / hwg_OnMenuDrawItem().
+ *   4. HWG_EXITPROC calls hwg_ClearMenuFonts() / hwg_ClearMenuOD().
+ * -------------------------------------------------------------------------- */
+
+#define HWG_MENU_MAX_ITEMS  512
+
+typedef struct _HWG_MENU_ITEM_OD
+{
+      UINT    nId;
+      TCHAR  *pszText;
+      BOOL    bDisabled;
+      BOOL    bChecked;
+      int     nHeight;
+      HBITMAP hBmp;
+      HFONT   hFont;   /* per-item font; NULL means "use global" */
+} HWG_MENU_ITEM_OD;
+
+static HWG_MENU_ITEM_OD s_aMenuOD[HWG_MENU_MAX_ITEMS];
+static int              s_iMenuODCount = 0;
+
+/* Global font parameters */
+static TCHAR s_szMenuFontFace[LF_FACESIZE] = TEXT( "Segoe UI" );
+static int   s_iMenuFontSize   = 9;    /* points */
+static int   s_iMenuFontWeight = FW_NORMAL;
+static BOOL  s_bMenuFontItalic = FALSE;
+
+/* HFONT cache per HWND */
+#define HWG_MENU_MAX_FONTS 64
+typedef struct { HWND hWnd; HFONT hFont; } HWG_MENU_FONT_ENTRY;
+static HWG_MENU_FONT_ENTRY s_aMenuFonts[HWG_MENU_MAX_FONTS];
+static int s_iMenuFontCount = 0;
+
+static HWG_MENU_ITEM_OD *s_FindMenuOD( UINT nId )
+{
+      int i;
+      for( i = 0; i < s_iMenuODCount; i++ )
+            if( s_aMenuOD[i].nId == nId )
+                  return &s_aMenuOD[i];
+      return NULL;
+}
+
+/* Creates (or reuses) an HFONT for hWnd. Cached so it is not leaked on
+ * every repaint. hwg_ClearMenuFonts() releases them at shutdown. */
+HFONT hwg_GetMenuFont( HWND hWnd )
+{
+      int i;
+      HDC hDC;
+      int nPixels;
+
+      for( i = 0; i < s_iMenuFontCount; i++ )
+            if( s_aMenuFonts[i].hWnd == hWnd )
+                  return s_aMenuFonts[i].hFont;
+
+      hDC = GetDC( hWnd );
+      nPixels = -MulDiv( s_iMenuFontSize, GetDeviceCaps( hDC, LOGPIXELSY ), 72 );
+      ReleaseDC( hWnd, hDC );
+
+      {
+            HFONT hFont = CreateFont(
+                  nPixels, 0, 0, 0,
+                  s_iMenuFontWeight,
+                  s_bMenuFontItalic ? TRUE : FALSE,
+                  FALSE, FALSE,
+                  ANSI_CHARSET,             /* <-- CORRIGE OS ACENTOS (ç, ã) */
+                                     OUT_DEFAULT_PRECIS,
+                                     CLIP_DEFAULT_PRECIS,
+                                     CLEARTYPE_QUALITY,
+                                     DEFAULT_PITCH | FF_DONTCARE,
+                                     s_szMenuFontFace );
+
+            if( hFont && s_iMenuFontCount < HWG_MENU_MAX_FONTS )
+            {
+                  s_aMenuFonts[s_iMenuFontCount].hWnd  = hWnd;
+                  s_aMenuFonts[s_iMenuFontCount].hFont = hFont;
+                  s_iMenuFontCount++;
+            }
+            return hFont;
+      }
+}
+
+void hwg_ClearMenuFonts( void )
+{
+      int i;
+      for( i = 0; i < s_iMenuFontCount; i++ )
+            if( s_aMenuFonts[i].hFont )
+                  DeleteObject( s_aMenuFonts[i].hFont );
+      s_iMenuFontCount = 0;
+}
+
+void hwg_ClearMenuOD( void )
+{
+      int i;
+      for( i = 0; i < s_iMenuODCount; i++ )
+      {
+            if( s_aMenuOD[i].pszText )
+                  hb_xfree( s_aMenuOD[i].pszText );
+            if( s_aMenuOD[i].hFont )
+                  DeleteObject( s_aMenuOD[i].hFont );
+      }
+      s_iMenuODCount = 0;
+}
+
+/* Internal helper: marks item nId as owner-draw, stores font/bitmap info.
+ * Called from HWG__ADDMENUITEM and from the HWG__SETMENUITEMSTYLE HB_FUNC. */
+static BOOL hwg_SetMenuItemStyle( HMENU hMenu, UINT nId,
+                                  LPCTSTR lpFace, int nSize, int nWeight,
+                                  BOOL lItalic, HBITMAP hBmp )
+{
+      HWG_MENU_ITEM_OD *pOd;
+      MENUITEMINFO mii;
+
+      memset( &mii, 0, sizeof( mii ) );
+      mii.cbSize = sizeof( mii );
+      mii.fMask  = MIIM_FTYPE;
+      mii.fType  = MFT_OWNERDRAW;
+      if( !SetMenuItemInfo( hMenu, nId, FALSE, &mii ) )
+            return FALSE;
+
+      pOd = s_FindMenuOD( nId );
+      if( !pOd )
+      {
+            if( s_iMenuODCount >= HWG_MENU_MAX_ITEMS )
+                  return FALSE;
+            pOd = &s_aMenuOD[s_iMenuODCount++];
+            memset( pOd, 0, sizeof( *pOd ) );
+            pOd->nId = nId;
+      }
+
+      /* Copy the current caption so owner-draw has the text to render */
+      if( !pOd->pszText )
+      {
+            MENUITEMINFO mt;
+            LPTSTR buf;
+            memset( &mt, 0, sizeof( mt ) );
+            mt.cbSize = sizeof( mt );
+            mt.fMask  = MIIM_STRING;
+            if( GetMenuItemInfo( hMenu, nId, FALSE, &mt ) )
+            {
+                  buf = ( LPTSTR ) hb_xgrab( ( mt.cch + 1 ) * sizeof( TCHAR ) );
+                  buf[0] = 0;
+                  mt.dwTypeData = buf;
+                  mt.cch = mt.cch + 1;
+                  if( GetMenuItemInfo( hMenu, nId, FALSE, &mt ) )
+                  {
+                        HB_SIZE nLen = lstrlen( buf );
+                        pOd->pszText = ( TCHAR * ) hb_xgrab( ( nLen + 1 ) * sizeof( TCHAR ) );
+                        CopyMemory( pOd->pszText, buf, nLen * sizeof( TCHAR ) );
+                        pOd->pszText[nLen] = 0;
+                  }
+                  hb_xfree( buf );
+            }
+      }
+
+      /* Per-item font, when explicitly given */
+      if( lpFace && nSize > 0 )
+      {
+            HDC hDC;
+            int nPixels;
+            if( pOd->hFont )
+                  DeleteObject( pOd->hFont );
+            hDC = GetDC( NULL );
+            nPixels = -MulDiv( nSize, GetDeviceCaps( hDC, LOGPIXELSY ), 72 );
+            ReleaseDC( NULL, hDC );
+            pOd->hFont = CreateFont( nPixels, 0, 0, 0,
+                                     nWeight > 0 ? nWeight : FW_NORMAL,
+                                     lItalic ? TRUE : FALSE,
+                                     FALSE, FALSE, DEFAULT_CHARSET,
+                                     OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
+                                     CLEARTYPE_QUALITY,
+                                     DEFAULT_PITCH | FF_DONTCARE, lpFace );
+      }
+
+      if( hBmp )
+            pOd->hBmp = hBmp;
+
+      return TRUE;
+}
+
+HB_FUNC( HWG_SETMENUFONT_C )
+{
+      void *hFace;
+      LPCTSTR lpFace = HB_PARSTR( 1, &hFace, NULL );
+
+      if( lpFace )
+            lstrcpyn( s_szMenuFontFace, lpFace, LF_FACESIZE );
+
+      if( !HB_ISNIL( 2 ) )
+            s_iMenuFontSize = hb_parni( 2 );
+
+      if( !HB_ISNIL( 3 ) )
+            s_iMenuFontWeight = hb_parni( 3 );
+
+      if( !HB_ISNIL( 4 ) && HB_ISLOG( 4 ) )
+            s_bMenuFontItalic = hb_parl( 4 );
+
+      hb_strfree( hFace );
+
+      hwg_ClearMenuFonts();
+}
+
+/* HWG__SETMENUITEMSTYLE( hMenu, nId, cFont, nSize, nWeight, lItalic, hBmp )
+ * Public Harbour wrapper around hwg_SetMenuItemStyle(). */
+HB_FUNC( HWG__SETMENUITEMSTYLE )
+{
+      void *hFace;
+      LPCTSTR lpFace = HB_PARSTR( 3, &hFace, NULL );
+      BOOL ok = hwg_SetMenuItemStyle(
+            ( HMENU ) HB_PARHANDLE( 1 ), ( UINT ) hb_parni( 2 ),
+                                     lpFace,
+                                     ( hb_pcount() > 3 && !HB_ISNIL( 4 ) ) ? hb_parni( 4 ) : 0,
+                                     ( hb_pcount() > 4 && !HB_ISNIL( 5 ) ) ? hb_parni( 5 ) : 0,
+                                     ( hb_pcount() > 5 && HB_ISLOG( 6 ) ) ? hb_parl( 6 ) : FALSE,
+                                     ( hb_pcount() > 6 && !HB_ISNIL( 7 ) )
+                                     ? ( HBITMAP ) HB_PARHANDLE( 7 ) : NULL );
+      hb_strfree( hFace );
+      hb_retl( ok );
+}
+
+/* WM_MEASUREITEM handler. Returns TRUE when the message was handled. */
+BOOL hwg_OnMenuMeasureItem( HWND hWnd, WPARAM wParam, LPARAM lParam )
+{
+      MEASUREITEMSTRUCT *mis = ( MEASUREITEMSTRUCT * ) lParam;
+      HWG_MENU_ITEM_OD  *pOd;
+      HDC    hDC;
+      HFONT  hFont, hOld;
+      SIZE   sz;
+      int    nTextLen;
+      int    nLeftWidth;
+
+      HB_SYMBOL_UNUSED( wParam );
+
+      if( !mis || mis->CtlType != ODT_MENU )
+            return FALSE;
+
+      pOd = s_FindMenuOD( ( UINT ) mis->itemID );
+      if( !pOd )
+            return FALSE;
+
+      hDC   = GetDC( hWnd );
+      hFont = pOd->hFont ? pOd->hFont : hwg_GetMenuFont( hWnd );
+      hOld  = ( HFONT ) SelectObject( hDC, hFont );
+
+      nTextLen = pOd->pszText ? lstrlen( pOd->pszText ) : 0;
+      if( nTextLen > 0 )
+            GetTextExtentPoint32( hDC, pOd->pszText, nTextLen, &sz );
+      else
+      {
+            sz.cx = 0;
+            sz.cy = 16;
+      }
+
+      SelectObject( hDC, hOld );
+      ReleaseDC( hWnd, hDC );
+
+      nLeftWidth = 28;
+      if( pOd->hBmp )
+      {
+            BITMAP bm;
+            if( GetObject( pOd->hBmp, sizeof( bm ), &bm ) )
+                  nLeftWidth = bm.bmWidth + 12;
+      }
+
+      mis->itemWidth  = ( UINT ) ( sz.cx + nLeftWidth + 16 );
+      mis->itemHeight = ( UINT ) ( pOd->nHeight > 0
+      ? pOd->nHeight
+      : ( sz.cy + 8 ) );
+      return TRUE;
+}
+
+/* WM_DRAWITEM handler. Returns TRUE when the message was handled. */
+BOOL hwg_OnMenuDrawItem( HWND hWnd, WPARAM wParam, LPARAM lParam )
+{
+      DRAWITEMSTRUCT   *dis = ( DRAWITEMSTRUCT * ) lParam;
+      HWG_MENU_ITEM_OD *pOd;
+      HFONT  hFont, hOld;
+      COLORREF clrText, clrBk;
+      int    x, y;
+      HBRUSH hBr;
+      RECT   rc;
+      int    nLeftWidth;
+      BOOL   lDisabled;
+
+      if( !dis || dis->CtlType != ODT_MENU )
+            return FALSE;
+
+      pOd = s_FindMenuOD( ( UINT ) dis->itemID );
+      if( !pOd )
+            return FALSE;
+
+      rc = dis->rcItem;
+      lDisabled = ( dis->itemState & ODS_DISABLED ) ? TRUE : FALSE;
+
+      if( dis->itemState & ODS_SELECTED && !lDisabled )
+      {
+            clrBk   = GetSysColor( COLOR_HIGHLIGHT );
+            clrText = GetSysColor( COLOR_HIGHLIGHTTEXT );
+      }
+      else
+      {
+            clrBk   = GetSysColor( COLOR_MENU );
+            clrText = lDisabled
+            ? GetSysColor( COLOR_GRAYTEXT )
+            : GetSysColor( COLOR_MENUTEXT );
+      }
+
+      hBr = CreateSolidBrush( clrBk );
+      FillRect( dis->hDC, &rc, hBr );
+
+      hFont = pOd->hFont ? pOd->hFont : hwg_GetMenuFont( hWnd );
+      hOld  = ( HFONT ) SelectObject( dis->hDC, hFont );
+      SetBkMode( dis->hDC, TRANSPARENT );
+      SetTextColor( dis->hDC, clrText );
+
+      nLeftWidth = 28;
+
+      if( pOd->hBmp )
+      {
+            BITMAP bm;
+            if( GetObject( pOd->hBmp, sizeof( bm ), &bm ) )
+            {
+                  nLeftWidth = bm.bmWidth + 12;
+                  x = rc.left + 6;
+                  y = rc.top + ( ( rc.bottom - rc.top ) - bm.bmHeight ) / 2;
+
+                  RECT rcImg = { x, y, x + bm.bmWidth, y + bm.bmHeight };
+                  FillRect( dis->hDC, &rcImg, hBr );
+
+                  if( lDisabled )
+                  {
+                        DrawState( dis->hDC, NULL, NULL, ( LPARAM ) pOd->hBmp, 0,
+                                   x, y, bm.bmWidth, bm.bmHeight,
+                                   DST_BITMAP | DSS_DISABLED );
+                  }
+                  else
+                  {
+                        HDC hMem = CreateCompatibleDC( dis->hDC );
+                        HBITMAP hOldBmp = ( HBITMAP ) SelectObject( hMem, pOd->hBmp );
+
+                        /* Try to read the alpha channel by inspecting the DIB bits.
+                         * If the image has a real alpha channel (SVG/PNG), we use AlphaBlend.
+                         * If it's fully opaque (legacy BMP), we fallback to TransparentBlt. */
+                        BOOL bHasAlpha = FALSE;
+
+                        /* Get the DIB bits from the bitmap */
+                        DIBSECTION ds;
+                        if( GetObject( pOd->hBmp, sizeof( DIBSECTION ), &ds ) && ds.dsBm.bmBits )
+                        {
+                              /* Check the first pixel's alpha channel (32-bit) */
+                              if( ds.dsBm.bmBitsPixel == 32 )
+                              {
+                                    DWORD *pixels = ( DWORD * ) ds.dsBm.bmBits;
+                                    /* If the alpha channel of the first pixel is not 0 or 255 (or it's a real alpha) */
+                                    /* A quick check: if the majority of the image has alpha < 255, it's an SVG/PNG */
+                                    /* For simplicity, checking just a few pixels or if it's not fully opaque is enough */
+                                    int i;
+                                    int totalPixels = ( bm.bmWidth * bm.bmHeight );
+                                    int alphaPixels = 0;
+                                    for( i = 0; i < totalPixels; i++ )
+                                    {
+                                          if( ( pixels[ i ] & 0xFF000000 ) < 0xFF000000 )
+                                          {
+                                                alphaPixels++;
+                                          }
+                                    }
+                                    if( alphaPixels > 0 )
+                                          bHasAlpha = TRUE;
+                              }
+                        }
+
+                        if( bHasAlpha )
+                        {
+                              BLENDFUNCTION bf;
+                              bf.BlendOp = AC_SRC_OVER;
+                              bf.BlendFlags = 0;
+                              bf.SourceConstantAlpha = 255;
+                              bf.AlphaFormat = AC_SRC_ALPHA;
+
+                              AlphaBlend( dis->hDC, x, y, bm.bmWidth, bm.bmHeight,
+                                          hMem, 0, 0, bm.bmWidth, bm.bmHeight, bf );
+                        }
+                        else
+                        {
+                              /* Legacy BMP with Magenta mask */
+                              TransparentBlt( dis->hDC, x, y, bm.bmWidth, bm.bmHeight,
+                                              hMem, 0, 0, bm.bmWidth, bm.bmHeight,
+                                              RGB(255, 0, 255) );
+                        }
+
+                        SelectObject( hMem, hOldBmp );
+                        DeleteDC( hMem );
+                  }
+            }
+      }
+      else
+      {
+            UINT uState = GetMenuState( ( HMENU ) wParam, dis->itemID, MF_BYCOMMAND );
+            BOOL lIsChecked = pOd->bChecked || ( ( uState != (UINT)-1 ) && ( uState & MF_CHECKED ) );
+
+            if( lIsChecked )
+            {
+                  RECT rcCheck;
+                  int nCheckSize = GetSystemMetrics( SM_CXMENUCHECK );
+                  rcCheck.left   = rc.left + 4;
+                  rcCheck.top    = rc.top + ( ( rc.bottom - rc.top ) - nCheckSize ) / 2;
+                  rcCheck.right  = rcCheck.left + nCheckSize;
+                  rcCheck.bottom = rcCheck.top + nCheckSize;
+
+                  DrawFrameControl( dis->hDC, &rcCheck, DFC_MENU,
+                                    DFCS_MENUCHECK | ( lDisabled ? DFCS_INACTIVE : 0 ) );
+            }
+      }
+
+      if( pOd->pszText )
+      {
+            RECT rcText = rc;
+            rcText.left  += nLeftWidth;
+            rcText.right -= 8;
+            DrawText( dis->hDC, pOd->pszText, -1, &rcText,
+                      DT_SINGLELINE | DT_VCENTER | DT_LEFT );
+      }
+
+      SelectObject( dis->hDC, hOld );
+      DeleteObject( hBr );
+
+      return TRUE;
+}
+
+/* <<< MENU-FONT-BITMAP <<< --------------------------------------------------- */
+
 /*=============================================================================
  * HWG__CREATEMENU()
  * Creates a new menu
  *===========================================================================*/
 HB_FUNC( HWG__CREATEMENU )
 {
-   HMENU hMenu = CreateMenu();
-   HB_RETHANDLE( hMenu );
+      HMENU hMenu = CreateMenu();
+      HB_RETHANDLE( hMenu );
 }
 
 /*=============================================================================
@@ -40,89 +487,127 @@ HB_FUNC( HWG__CREATEMENU )
  *===========================================================================*/
 HB_FUNC( HWG__CREATEPOPUPMENU )
 {
-   HMENU hMenu = CreatePopupMenu();
-   HB_RETHANDLE( hMenu );
+      HMENU hMenu = CreatePopupMenu();
+      HB_RETHANDLE( hMenu );
 }
 
 /*=============================================================================
  * HWG__ADDMENUITEM()
- * Adds an item to a menu
+ * Adds an item to a menu.
+ *
+ * Extra parameters (since MENU-FONT-BITMAP support):
+ *   8  cFont      - font face name (Nil = use global font)
+ *   9  nFontSize  - size in points (0/Nil = use global font)
+ *   10 nFontWeight - FW_NORMAL / FW_BOLD ... (0 = default)
+ *   11 lItalic    - .T. for italic
+ *   12 hBmp       - HBITMAP handle or Nil
  *===========================================================================*/
 HB_FUNC( HWG__ADDMENUITEM )
 {
-   UINT uFlags = MF_BYPOSITION;
-   void *hNewItem;
-   LPCTSTR lpNewItem;
-   int nPos;
-   MENUITEMINFO mii;
+      UINT uFlags = MF_BYPOSITION;
+      void *hNewItem;
+      LPCTSTR lpNewItem;
+      int nPos;
+      MENUITEMINFO mii;
 
-   if( !HB_ISNIL( 6 ) && ( hb_parni( 6 ) & FLAG_DISABLED ) )
-      uFlags |= MFS_DISABLED;
+      if( !HB_ISNIL( 6 ) && ( hb_parni( 6 ) & FLAG_DISABLED ) )
+            uFlags |= MFS_DISABLED;
 
-   lpNewItem = HB_PARSTR( 2, &hNewItem, NULL );
-   if( lpNewItem )
-   {
-      BOOL lString = 0;
-      LPCTSTR ptr = lpNewItem;
-      while( *ptr )
+      if( !HB_ISNIL( 6 ) && ( hb_parni( 6 ) & 2 ) )  /* 2 is FLAG_CHECK */
+            uFlags |= MFS_CHECKED;
+
+      lpNewItem = HB_PARSTR( 2, &hNewItem, NULL );
+      if( lpNewItem )
       {
-         if( *ptr != ' ' && *ptr != '-' )
-         {
-            lString = 1;
-            break;
-         }
-         ptr++;
+            BOOL lString = 0;
+            LPCTSTR ptr = lpNewItem;
+            while( *ptr )
+            {
+                  if( *ptr != ' ' && *ptr != '-' )
+                  {
+                        lString = 1;
+                        break;
+                  }
+                  ptr++;
+            }
+            uFlags |= ( lString ) ? MF_STRING : MF_SEPARATOR;
       }
-      uFlags |= ( lString ) ? MF_STRING : MF_SEPARATOR;
-   }
-   else
-      uFlags |= MF_SEPARATOR;
+      else
+            uFlags |= MF_SEPARATOR;
 
-   if( !HB_ISNIL( 7 ) && hb_parl( 7 ) )
-   {
-      HMENU hSubMenu = CreateMenu();
-
-      if( hSubMenu == NULL )
+      if( !HB_ISNIL( 7 ) && hb_parl( 7 ) )
       {
-         HB_RETHANDLE( NULL );
+            HMENU hSubMenu = CreateMenu();
+
+            if( hSubMenu == NULL )
+            {
+                  HB_RETHANDLE( NULL );
+            }
+            else
+            {
+                  uFlags |= MF_POPUP;
+                  if( !InsertMenu( ( HMENU ) HB_PARHANDLE( 1 ), hb_parni( 3 ), uFlags,
+                        ( UINT_PTR ) hSubMenu, lpNewItem ) )
+                  {
+                        /* FIXED: InsertMenu failed - the submenu was never attached,
+                         * so it must be destroyed here or its handle leaks. Return
+                         * NULL to signal failure to the caller instead of an orphan
+                         * handle. */
+                        DestroyMenu( hSubMenu );
+                        HB_RETHANDLE( NULL );
+                  }
+                  else
+                  {
+                        HB_RETHANDLE( hSubMenu );
+
+                        nPos = GetMenuItemCount( ( HMENU ) HB_PARHANDLE( 1 ) );
+                        memset( &mii, 0, sizeof( MENUITEMINFO ) );
+                        mii.cbSize = sizeof( MENUITEMINFO );
+                        mii.fMask = MIIM_ID;
+                        if( GetMenuItemInfo( ( HMENU ) HB_PARHANDLE( 1 ), nPos - 1, TRUE, &mii ) )
+                        {
+                              mii.wID = hb_parni( 5 );
+                              SetMenuItemInfo( ( HMENU ) HB_PARHANDLE( 1 ), nPos - 1, TRUE, &mii );
+                        }
+                  }
+            }
       }
       else
       {
-         uFlags |= MF_POPUP;
-         if( !InsertMenu( ( HMENU ) HB_PARHANDLE( 1 ), hb_parni( 3 ), uFlags,
-               ( UINT_PTR ) hSubMenu, lpNewItem ) )
-         {
-            /* FIXED: InsertMenu failed - the submenu was never attached,
-             * so it must be destroyed here or its handle leaks. Return
-             * NULL to signal failure to the caller instead of an orphan
-             * handle. */
-            DestroyMenu( hSubMenu );
-            HB_RETHANDLE( NULL );
-         }
-         else
-         {
-            HB_RETHANDLE( hSubMenu );
+            /* FIXED: return the actual result of InsertMenu() instead of a
+             * hardcoded 0, so the caller can detect failure. */
+            BOOL okInsert = InsertMenu( ( HMENU ) HB_PARHANDLE( 1 ),
+                                        hb_parni( 3 ), uFlags,
+                                        ( UINT_PTR ) hb_parni( 5 ), lpNewItem );
 
-            nPos = GetMenuItemCount( ( HMENU ) HB_PARHANDLE( 1 ) );
-            memset( &mii, 0, sizeof( MENUITEMINFO ) );
-            mii.cbSize = sizeof( MENUITEMINFO );
-            mii.fMask = MIIM_ID;
-            if( GetMenuItemInfo( ( HMENU ) HB_PARHANDLE( 1 ), nPos - 1, TRUE, &mii ) )
+            /* >>> MENU-FONT-BITMAP >>>
+             * When font and/or bitmap were supplied, mark the item as owner-draw
+             * and register its style. */
+            if( okInsert && hb_pcount() > 7 )
             {
-               mii.wID = hb_parni( 5 );
-               SetMenuItemInfo( ( HMENU ) HB_PARHANDLE( 1 ), nPos - 1, TRUE, &mii );
+                  void *hFace;
+                  LPCTSTR lpFace = HB_PARSTR( 8, &hFace, NULL );
+                  int    nSize   = ( hb_pcount() > 8 )  ? hb_parni( 9 )  : 0;
+                  int    nW      = ( hb_pcount() > 9 )  ? hb_parni( 10 ) : 0;
+                  BOOL   lIt     = ( hb_pcount() > 10 && HB_ISLOG( 11 ) )
+                  ? hb_parl( 11 ) : FALSE;
+                  HBITMAP hBmp   = ( hb_pcount() > 11 && !HB_ISNIL( 12 ) )
+                  ? ( HBITMAP ) HB_PARHANDLE( 12 ) : NULL;
+
+                  if( lpFace || nSize > 0 || hBmp )
+                  {
+                        hwg_SetMenuItemStyle( ( HMENU ) HB_PARHANDLE( 1 ),
+                                              hb_parni( 5 ),
+                                              lpFace, nSize, nW, lIt, hBmp );
+                  }
+
+                  hb_strfree( hFace );
             }
-         }
+            /* <<< MENU-FONT-BITMAP <<< */
+
+            hb_retnl( okInsert ? 1 : 0 );
       }
-   }
-   else
-   {
-      /* FIXED: return the actual result of InsertMenu() instead of a
-       * hardcoded 0, so the caller can detect failure. */
-      hb_retnl( InsertMenu( ( HMENU ) HB_PARHANDLE( 1 ), hb_parni( 3 ), uFlags,
-            ( UINT_PTR ) hb_parni( 5 ), lpNewItem ) ? 1 : 0 );
-   }
-   hb_strfree( hNewItem );
+      hb_strfree( hNewItem );
 }
 
 /*=============================================================================
@@ -131,25 +616,25 @@ HB_FUNC( HWG__ADDMENUITEM )
  *===========================================================================*/
 HB_FUNC( HWG__CREATESUBMENU )
 {
-   MENUITEMINFO mii;
-   HMENU hSubMenu = CreateMenu();
+      MENUITEMINFO mii;
+      HMENU hSubMenu = CreateMenu();
 
-   memset( &mii, 0, sizeof( MENUITEMINFO ) );
-   mii.cbSize = sizeof( MENUITEMINFO );
-   mii.fMask = MIIM_SUBMENU;
-   mii.hSubMenu = hSubMenu;
+      memset( &mii, 0, sizeof( MENUITEMINFO ) );
+      mii.cbSize = sizeof( MENUITEMINFO );
+      mii.fMask = MIIM_SUBMENU;
+      mii.hSubMenu = hSubMenu;
 
-   if( SetMenuItemInfo( ( HMENU ) HB_PARHANDLE( 1 ), hb_parni( 2 ), 0, &mii ) )
-      HB_RETHANDLE( hSubMenu );
-   else
-   {
-      /* FIXED: SetMenuItemInfo failed - hSubMenu was never attached to
-       * any parent menu, so it must be destroyed here or its handle
-       * (and the GDI/menu resources behind it) leaks. */
-      if( hSubMenu != NULL )
-         DestroyMenu( hSubMenu );
-      HB_RETHANDLE( NULL );
-   }
+      if( SetMenuItemInfo( ( HMENU ) HB_PARHANDLE( 1 ), hb_parni( 2 ), 0, &mii ) )
+            HB_RETHANDLE( hSubMenu );
+      else
+      {
+            /* FIXED: SetMenuItemInfo failed - hSubMenu was never attached to
+             * any parent menu, so it must be destroyed here or its handle
+             * (and the GDI/menu resources behind it) leaks. */
+            if( hSubMenu != NULL )
+                  DestroyMenu( hSubMenu );
+            HB_RETHANDLE( NULL );
+      }
 }
 
 /*=============================================================================
@@ -158,7 +643,7 @@ HB_FUNC( HWG__CREATESUBMENU )
  *===========================================================================*/
 HB_FUNC( HWG__SETMENU )
 {
-   hb_retl( SetMenu( ( HWND ) HB_PARHANDLE( 1 ), ( HMENU ) HB_PARHANDLE( 2 ) ) );
+      hb_retl( SetMenu( ( HWND ) HB_PARHANDLE( 1 ), ( HMENU ) HB_PARHANDLE( 2 ) ) );
 }
 
 /*=============================================================================
@@ -167,38 +652,91 @@ HB_FUNC( HWG__SETMENU )
  *===========================================================================*/
 HB_FUNC( HWG_GETMENUHANDLE )
 {
-   HWND handle = ( hb_pcount() > 0 && !HB_ISNIL( 1 ) ) ? ( HWND ) HB_PARHANDLE( 1 ) : aWindows[0];
-   HB_RETHANDLE( GetMenu( handle ) );
+      HWND handle = ( hb_pcount() > 0 && !HB_ISNIL( 1 ) ) ? ( HWND ) HB_PARHANDLE( 1 ) : aWindows[0];
+      HB_RETHANDLE( GetMenu( handle ) );
 }
 
-/*=============================================================================
- * HWG_CHECKMENUITEM()
- * Checks or unchecks a menu item
- *===========================================================================*/
+/* Helper to find the correct menu handle containing the item */
+static HMENU hwg_FindMenuByItemId( HMENU hMenu, UINT nId )
+{
+      int i, nCount = GetMenuItemCount( hMenu );
+      MENUITEMINFO mii;
+
+      for( i = 0; i < nCount; i++ )
+      {
+            memset( &mii, 0, sizeof( MENUITEMINFO ) );
+            mii.cbSize = sizeof( MENUITEMINFO );
+            mii.fMask  = MIIM_ID | MIIM_SUBMENU;
+
+            if( GetMenuItemInfo( hMenu, i, TRUE, &mii ) )
+            {
+                  if( mii.wID == nId )
+                  {
+                        return hMenu; /* Found it! */
+                  }
+
+                  if( mii.hSubMenu )
+                  {
+                        HMENU hFound = hwg_FindMenuByItemId( mii.hSubMenu, nId );
+                        if( hFound )
+                              return hFound;
+                  }
+            }
+      }
+      return NULL;
+}
+
 HB_FUNC( HWG_CHECKMENUITEM )
 {
-   HMENU hMenu;
-   UINT uCheck = ( hb_pcount() < 3 || !HB_ISLOG( 3 ) || hb_parl( 3 ) ) ? MF_CHECKED : MF_UNCHECKED;
+      HMENU hMainMenu = NULL;
+      HMENU hTargetMenu = NULL;
+      UINT nId = hb_parni( 2 );
+      UINT uCheck = ( hb_pcount() < 3 || !HB_ISLOG( 3 ) || hb_parl( 3 ) ) ? MF_CHECKED : MF_UNCHECKED;
+      HWG_MENU_ITEM_OD *pOd;
+      HWND hWnd = NULL;
 
-   if( HB_ISOBJECT( 1 ) )
-   {
-      PHB_ITEM pObject = hb_param( 1, HB_IT_OBJECT );
-      PHB_ITEM pHandle = GetObjectVar( pObject, "HANDLE" );
-      if( pHandle && !HB_IS_NIL( pHandle ) )
-         hMenu = ( HMENU ) HB_GETHANDLE( pHandle );
+      if( HB_ISOBJECT( 1 ) )
+      {
+            PHB_ITEM pObject = hb_param( 1, HB_IT_OBJECT );
+            PHB_ITEM pHandle = GetObjectVar( pObject, "HANDLE" );
+            if( pHandle && !HB_IS_NIL( pHandle ) )
+                  hWnd = ( HWND ) HB_GETHANDLE( pHandle );
+      }
+      else if( hb_pcount() > 0 && !HB_ISNIL( 1 ) )
+      {
+            hWnd = ( HWND ) HB_PARHANDLE( 1 );
+      }
       else
-         hMenu = NULL;
-   }
-   else
-   {
-      HWND handle = ( hb_pcount() > 0 && !HB_ISNIL( 1 ) ) ? ( ( HWND ) HB_PARHANDLE( 1 ) ) : aWindows[0];
-      hMenu = GetMenu( handle );
-      if( !hMenu )
-         hMenu = ( HMENU ) HB_PARHANDLE( 1 );
-   }
+      {
+            hWnd = aWindows[0];
+      }
 
-   if( hMenu )
-      CheckMenuItem( hMenu, hb_parni( 2 ), MF_BYCOMMAND | uCheck );
+      if( !hWnd )
+            return;
+
+      hMainMenu = GetMenu( hWnd );
+
+      /* If no window menu, maybe a raw HMENU was passed */
+      if( !hMainMenu && hb_pcount() > 0 && !HB_ISNIL( 1 ) )
+      {
+            hMainMenu = ( HMENU ) HB_PARHANDLE( 1 );
+      }
+
+      if( hMainMenu )
+      {
+            hTargetMenu = hwg_FindMenuByItemId( hMainMenu, nId );
+
+            if( hTargetMenu )
+            {
+                  CheckMenuItem( hTargetMenu, nId, MF_BYCOMMAND | uCheck );
+
+                  pOd = s_FindMenuOD( nId );
+                  if( pOd )
+                        pOd->bChecked = ( uCheck == MF_CHECKED );
+
+                  DrawMenuBar( hWnd );
+            }
+      }
 }
 
 /*=============================================================================
@@ -207,35 +745,35 @@ HB_FUNC( HWG_CHECKMENUITEM )
  *===========================================================================*/
 HB_FUNC( HWG_ISCHECKEDMENUITEM )
 {
-   HMENU hMenu;
+      HMENU hMenu;
 
-   if( HB_ISOBJECT( 1 ) )
-   {
-      PHB_ITEM pObject = hb_param( 1, HB_IT_OBJECT );
-      PHB_ITEM pHandle = GetObjectVar( pObject, "HANDLE" );
-      if( pHandle && !HB_IS_NIL( pHandle ) )
-         hMenu = ( HMENU ) HB_GETHANDLE( pHandle );
+      if( HB_ISOBJECT( 1 ) )
+      {
+            PHB_ITEM pObject = hb_param( 1, HB_IT_OBJECT );
+            PHB_ITEM pHandle = GetObjectVar( pObject, "HANDLE" );
+            if( pHandle && !HB_IS_NIL( pHandle ) )
+                  hMenu = ( HMENU ) HB_GETHANDLE( pHandle );
+            else
+            {
+                  hb_retl( 0 );
+                  return;
+            }
+      }
       else
       {
-         hb_retl( 0 );
-         return;
+            HWND handle = ( hb_pcount() > 0 && !HB_ISNIL( 1 ) ) ? ( ( HWND ) HB_PARHANDLE( 1 ) ) : aWindows[0];
+            hMenu = GetMenu( handle );
+            if( !hMenu )
+                  hMenu = ( HMENU ) HB_PARHANDLE( 1 );
       }
-   }
-   else
-   {
-      HWND handle = ( hb_pcount() > 0 && !HB_ISNIL( 1 ) ) ? ( ( HWND ) HB_PARHANDLE( 1 ) ) : aWindows[0];
-      hMenu = GetMenu( handle );
-      if( !hMenu )
-         hMenu = ( HMENU ) HB_PARHANDLE( 1 );
-   }
 
-   if( hMenu )
-   {
-      UINT uCheck = GetMenuState( hMenu, hb_parni( 2 ), MF_BYCOMMAND );
-      hb_retl( uCheck & MF_CHECKED );
-   }
-   else
-      hb_retl( 0 );
+      if( hMenu )
+      {
+            UINT uCheck = GetMenuState( hMenu, hb_parni( 2 ), MF_BYCOMMAND );
+            hb_retl( uCheck & MF_CHECKED );
+      }
+      else
+            hb_retl( 0 );
 }
 
 /*=============================================================================
@@ -244,34 +782,34 @@ HB_FUNC( HWG_ISCHECKEDMENUITEM )
  *===========================================================================*/
 HB_FUNC( HWG_ENABLEMENUITEM )
 {
-   HMENU hMenu;
-   UINT uEnable = ( hb_pcount() < 3 || !HB_ISLOG( 3 ) || hb_parl( 3 ) ) ? MF_ENABLED : MF_GRAYED;
-   UINT uFlag = ( hb_pcount() < 4 || !HB_ISLOG( 4 ) || hb_parl( 4 ) ) ? MF_BYCOMMAND : MF_BYPOSITION;
+      HMENU hMenu;
+      UINT uEnable = ( hb_pcount() < 3 || !HB_ISLOG( 3 ) || hb_parl( 3 ) ) ? MF_ENABLED : MF_GRAYED;
+      UINT uFlag = ( hb_pcount() < 4 || !HB_ISLOG( 4 ) || hb_parl( 4 ) ) ? MF_BYCOMMAND : MF_BYPOSITION;
 
-   if( HB_ISOBJECT( 1 ) )
-   {
-      PHB_ITEM pObject = hb_param( 1, HB_IT_OBJECT );
-      PHB_ITEM pHandle = GetObjectVar( pObject, "HANDLE" );
-      if( pHandle && !HB_IS_NIL( pHandle ) )
-         hMenu = ( HMENU ) HB_GETHANDLE( pHandle );
+      if( HB_ISOBJECT( 1 ) )
+      {
+            PHB_ITEM pObject = hb_param( 1, HB_IT_OBJECT );
+            PHB_ITEM pHandle = GetObjectVar( pObject, "HANDLE" );
+            if( pHandle && !HB_IS_NIL( pHandle ) )
+                  hMenu = ( HMENU ) HB_GETHANDLE( pHandle );
+            else
+            {
+                  hb_retl( FALSE );
+                  return;
+            }
+      }
       else
       {
-         hb_retl( FALSE );
-         return;
+            HWND handle = ( hb_pcount() > 0 && !HB_ISNIL( 1 ) ) ? ( ( HWND ) HB_PARHANDLE( 1 ) ) : aWindows[0];
+            hMenu = GetMenu( handle );
+            if( !hMenu )
+                  hMenu = ( HMENU ) HB_PARHANDLE( 1 );
       }
-   }
-   else
-   {
-      HWND handle = ( hb_pcount() > 0 && !HB_ISNIL( 1 ) ) ? ( ( HWND ) HB_PARHANDLE( 1 ) ) : aWindows[0];
-      hMenu = GetMenu( handle );
-      if( !hMenu )
-         hMenu = ( HMENU ) HB_PARHANDLE( 1 );
-   }
 
-   if( hMenu )
-      hb_retl( EnableMenuItem( hMenu, hb_parni( 2 ), uFlag | uEnable ) );
-   else
-      hb_retl( FALSE );
+      if( hMenu )
+            hb_retl( EnableMenuItem( hMenu, hb_parni( 2 ), uFlag | uEnable ) );
+      else
+            hb_retl( FALSE );
 }
 
 /*=============================================================================
@@ -280,36 +818,36 @@ HB_FUNC( HWG_ENABLEMENUITEM )
  *===========================================================================*/
 HB_FUNC( HWG_ISENABLEDMENUITEM )
 {
-   HMENU hMenu;
-   UINT uFlag = ( hb_pcount() < 3 || !HB_ISLOG( 3 ) || hb_parl( 3 ) ) ? MF_BYCOMMAND : MF_BYPOSITION;
+      HMENU hMenu;
+      UINT uFlag = ( hb_pcount() < 3 || !HB_ISLOG( 3 ) || hb_parl( 3 ) ) ? MF_BYCOMMAND : MF_BYPOSITION;
 
-   if( HB_ISOBJECT( 1 ) )
-   {
-      PHB_ITEM pObject = hb_param( 1, HB_IT_OBJECT );
-      PHB_ITEM pHandle = GetObjectVar( pObject, "HANDLE" );
-      if( pHandle && !HB_IS_NIL( pHandle ) )
-         hMenu = ( HMENU ) HB_GETHANDLE( pHandle );
+      if( HB_ISOBJECT( 1 ) )
+      {
+            PHB_ITEM pObject = hb_param( 1, HB_IT_OBJECT );
+            PHB_ITEM pHandle = GetObjectVar( pObject, "HANDLE" );
+            if( pHandle && !HB_IS_NIL( pHandle ) )
+                  hMenu = ( HMENU ) HB_GETHANDLE( pHandle );
+            else
+            {
+                  hb_retl( 0 );
+                  return;
+            }
+      }
       else
       {
-         hb_retl( 0 );
-         return;
+            HWND handle = ( hb_pcount() > 0 && !HB_ISNIL( 1 ) ) ? ( ( HWND ) HB_PARHANDLE( 1 ) ) : aWindows[0];
+            hMenu = GetMenu( handle );
+            if( !hMenu )
+                  hMenu = ( HMENU ) HB_PARHANDLE( 1 );
       }
-   }
-   else
-   {
-      HWND handle = ( hb_pcount() > 0 && !HB_ISNIL( 1 ) ) ? ( ( HWND ) HB_PARHANDLE( 1 ) ) : aWindows[0];
-      hMenu = GetMenu( handle );
-      if( !hMenu )
-         hMenu = ( HMENU ) HB_PARHANDLE( 1 );
-   }
 
-   if( hMenu )
-   {
-      UINT uCheck = GetMenuState( hMenu, hb_parni( 2 ), uFlag );
-      hb_retl( !( uCheck & MF_GRAYED ) );
-   }
-   else
-      hb_retl( 0 );
+      if( hMenu )
+      {
+            UINT uCheck = GetMenuState( hMenu, hb_parni( 2 ), uFlag );
+            hb_retl( !( uCheck & MF_GRAYED ) );
+      }
+      else
+            hb_retl( 0 );
 }
 
 /*=============================================================================
@@ -318,10 +856,10 @@ HB_FUNC( HWG_ISENABLEDMENUITEM )
  *===========================================================================*/
 HB_FUNC( HWG_DELETEMENU )
 {
-   HMENU hMenu = ( hb_pcount() > 0 && !HB_ISNIL( 1 ) ) ? ( ( HMENU ) HB_PARHANDLE( 1 ) ) : GetMenu( aWindows[0] );
+      HMENU hMenu = ( hb_pcount() > 0 && !HB_ISNIL( 1 ) ) ? ( ( HMENU ) HB_PARHANDLE( 1 ) ) : GetMenu( aWindows[0] );
 
-   if( hMenu )
-      DeleteMenu( hMenu, hb_parni( 2 ), MF_BYCOMMAND );
+      if( hMenu )
+            DeleteMenu( hMenu, hb_parni( 2 ), MF_BYCOMMAND );
 }
 
 /*=============================================================================
@@ -330,13 +868,13 @@ HB_FUNC( HWG_DELETEMENU )
  *===========================================================================*/
 HB_FUNC( HWG_TRACKMENU )
 {
-   HWND hWnd = ( HWND ) HB_PARHANDLE( 4 );
-   SetForegroundWindow( hWnd );
-   hb_retl( TrackPopupMenu( ( HMENU ) HB_PARHANDLE( 1 ),
-               HB_ISNIL( 5 ) ? TPM_RIGHTALIGN : hb_parni( 5 ),
-               hb_parni( 2 ), hb_parni( 3 ),
-               0, hWnd, NULL ) );
-   PostMessage( hWnd, 0, 0, 0 );
+      HWND hWnd = ( HWND ) HB_PARHANDLE( 4 );
+      SetForegroundWindow( hWnd );
+      hb_retl( TrackPopupMenu( ( HMENU ) HB_PARHANDLE( 1 ),
+                               HB_ISNIL( 5 ) ? TPM_RIGHTALIGN : hb_parni( 5 ),
+                               hb_parni( 2 ), hb_parni( 3 ),
+                               0, hWnd, NULL ) );
+      PostMessage( hWnd, 0, 0, 0 );
 }
 
 /*=============================================================================
@@ -345,7 +883,7 @@ HB_FUNC( HWG_TRACKMENU )
  *===========================================================================*/
 HB_FUNC( HWG_DESTROYMENU )
 {
-   hb_retl( DestroyMenu( ( HMENU ) HB_PARHANDLE( 1 ) ) );
+      hb_retl( DestroyMenu( ( HMENU ) HB_PARHANDLE( 1 ) ) );
 }
 
 /*=============================================================================
@@ -354,24 +892,24 @@ HB_FUNC( HWG_DESTROYMENU )
  *===========================================================================*/
 HB_FUNC( HWG_CREATEACCELERATORTABLE )
 {
-   PHB_ITEM pArray = hb_param( 1, HB_IT_ARRAY ), pSubArr;
-   LPACCEL lpaccl;
-   ULONG ul, ulEntries = hb_arrayLen( pArray );
-   HACCEL h;
+      PHB_ITEM pArray = hb_param( 1, HB_IT_ARRAY ), pSubArr;
+      LPACCEL lpaccl;
+      ULONG ul, ulEntries = hb_arrayLen( pArray );
+      HACCEL h;
 
-   lpaccl = ( LPACCEL ) hb_xgrab( sizeof( ACCEL ) * ulEntries );
+      lpaccl = ( LPACCEL ) hb_xgrab( sizeof( ACCEL ) * ulEntries );
 
-   for( ul = 1; ul <= ulEntries; ul++ )
-   {
-      pSubArr = hb_arrayGetItemPtr( pArray, ul );
-      lpaccl[ul - 1].fVirt = ( BYTE ) hb_arrayGetNL( pSubArr, 1 ) | FNOINVERT | FVIRTKEY;
-      lpaccl[ul - 1].key = ( WORD ) hb_arrayGetNL( pSubArr, 2 );
-      lpaccl[ul - 1].cmd = ( WORD ) hb_arrayGetNL( pSubArr, 3 );
-   }
-   h = CreateAcceleratorTable( lpaccl, ( int ) ulEntries );
+      for( ul = 1; ul <= ulEntries; ul++ )
+      {
+            pSubArr = hb_arrayGetItemPtr( pArray, ul );
+            lpaccl[ul - 1].fVirt = ( BYTE ) hb_arrayGetNL( pSubArr, 1 ) | FNOINVERT | FVIRTKEY;
+            lpaccl[ul - 1].key = ( WORD ) hb_arrayGetNL( pSubArr, 2 );
+            lpaccl[ul - 1].cmd = ( WORD ) hb_arrayGetNL( pSubArr, 3 );
+      }
+      h = CreateAcceleratorTable( lpaccl, ( int ) ulEntries );
 
-   hb_xfree( lpaccl );
-   HB_RETHANDLE( h );
+      hb_xfree( lpaccl );
+      HB_RETHANDLE( h );
 }
 
 /*=============================================================================
@@ -380,7 +918,7 @@ HB_FUNC( HWG_CREATEACCELERATORTABLE )
  *===========================================================================*/
 HB_FUNC( HWG_DESTROYACCELERATORTABLE )
 {
-   hb_retl( DestroyAcceleratorTable( ( HACCEL ) HB_PARHANDLE( 1 ) ) );
+      hb_retl( DestroyAcceleratorTable( ( HACCEL ) HB_PARHANDLE( 1 ) ) );
 }
 
 /*=============================================================================
@@ -389,7 +927,7 @@ HB_FUNC( HWG_DESTROYACCELERATORTABLE )
  *===========================================================================*/
 HB_FUNC( HWG_DRAWMENUBAR )
 {
-   hb_retl( ( BOOL ) DrawMenuBar( ( HWND ) HB_PARHANDLE( 1 ) ) );
+      hb_retl( ( BOOL ) DrawMenuBar( ( HWND ) HB_PARHANDLE( 1 ) ) );
 }
 
 /*=============================================================================
@@ -398,70 +936,72 @@ HB_FUNC( HWG_DRAWMENUBAR )
  *===========================================================================*/
 HB_FUNC( HWG_GETMENUCAPTION )
 {
-   HMENU hMenu;
+      HMENU hMenu;
 
-   if( HB_ISOBJECT( 1 ) )
-   {
-      PHB_ITEM pObject = hb_param( 1, HB_IT_OBJECT );
-      PHB_ITEM pHandle = GetObjectVar( pObject, "HANDLE" );
-      if( pHandle && !HB_IS_NIL( pHandle ) )
-         hMenu = ( HMENU ) HB_GETHANDLE( pHandle );
+      if( HB_ISOBJECT( 1 ) )
+      {
+            PHB_ITEM pObject = hb_param( 1, HB_IT_OBJECT );
+            PHB_ITEM pHandle = GetObjectVar( pObject, "HANDLE" );
+            if( pHandle && !HB_IS_NIL( pHandle ) )
+                  hMenu = ( HMENU ) HB_GETHANDLE( pHandle );
+            else
+            {
+                  hb_retc( "" );
+                  return;
+            }
+      }
       else
       {
-         hb_retc( "" );
-         return;
+            HWND handle = ( hb_pcount() > 0 && !HB_ISNIL( 1 ) ) ? ( ( HWND ) HB_PARHANDLE( 1 ) ) : aWindows[0];
+            hMenu = GetMenu( handle );
+            if( !hMenu )
+                  hMenu = ( HMENU ) HB_PARHANDLE( 1 );
       }
-   }
-   else
-   {
-      HWND handle = ( hb_pcount() > 0 && !HB_ISNIL( 1 ) ) ? ( ( HWND ) HB_PARHANDLE( 1 ) ) : aWindows[0];
-      hMenu = GetMenu( handle );
+
       if( !hMenu )
-         hMenu = ( HMENU ) HB_PARHANDLE( 1 );
-   }
+      {
+            hb_retc( "" );
+            return;
+      }
 
-   if( !hMenu )
-   {
-      hb_retc( "" );
-      return;
-   }
+      {
+            MENUITEMINFO mii;
+            LPTSTR lpBuffer;
+            DWORD dwSize = 0;
 
-   MENUITEMINFO mii;
-   LPTSTR lpBuffer;
-   DWORD dwSize = 0;
+            /* First call: get the required buffer size */
+            memset( &mii, 0, sizeof( MENUITEMINFO ) );
+            mii.cbSize = sizeof( MENUITEMINFO );
+            mii.fMask = MIIM_STRING;
+            mii.dwTypeData = NULL;
+            mii.cch = 0;
+            if( !GetMenuItemInfo( hMenu, hb_parni( 2 ), 0, &mii ) )
+            {
+                  /* FIXED: bail out explicitly on failure instead of relying on
+                   * mii.cch happening to still be 0 from the memset above. */
+                  hb_retc( "" );
+                  return;
+            }
 
-   /* First call: get the required buffer size */
-   memset( &mii, 0, sizeof( MENUITEMINFO ) );
-   mii.cbSize = sizeof( MENUITEMINFO );
-   mii.fMask = MIIM_STRING;
-   mii.dwTypeData = NULL;
-   mii.cch = 0;
-   if( !GetMenuItemInfo( hMenu, hb_parni( 2 ), 0, &mii ) )
-   {
-      /* FIXED: bail out explicitly on failure instead of relying on
-       * mii.cch happening to still be 0 from the memset above. */
-      hb_retc( "" );
-      return;
-   }
+            dwSize = mii.cch + 1;
+            lpBuffer = ( LPTSTR ) hb_xgrab( dwSize * sizeof( TCHAR ) );
+            if( !lpBuffer )
+            {
+                  hb_retc( "" );
+                  return;
+            }
 
-   dwSize = mii.cch + 1;
-   lpBuffer = ( LPTSTR ) hb_xgrab( dwSize * sizeof( TCHAR ) );
-   if( !lpBuffer )
-   {
-      hb_retc( "" );
-      return;
-   }
+            lpBuffer[0] = '\0';
+            mii.dwTypeData = lpBuffer;
+            mii.cch = dwSize;
 
-   lpBuffer[0] = '\0';
-   mii.dwTypeData = lpBuffer;
-   mii.cch = dwSize;
+            if( GetMenuItemInfo( hMenu, hb_parni( 2 ), 0, &mii ) )
+                  HB_RETSTR( lpBuffer );
+            else
+                  hb_retc( "" );
 
-   if( GetMenuItemInfo( hMenu, hb_parni( 2 ), 0, &mii ) )
-      HB_RETSTR( lpBuffer );
-   else
-      hb_retc( "" );
-
-   hb_xfree( lpBuffer );
+            hb_xfree( lpBuffer );
+      }
 }
 
 /*=============================================================================
@@ -470,42 +1010,45 @@ HB_FUNC( HWG_GETMENUCAPTION )
  *===========================================================================*/
 HB_FUNC( HWG_SETMENUCAPTION )
 {
-   HMENU hMenu;
+      HMENU hMenu;
 
-   if( HB_ISOBJECT( 1 ) )
-   {
-      PHB_ITEM pObject = hb_param( 1, HB_IT_OBJECT );
-      PHB_ITEM pHandle = GetObjectVar( pObject, "HANDLE" );
-      if( pHandle && !HB_IS_NIL( pHandle ) )
-         hMenu = ( HMENU ) HB_GETHANDLE( pHandle );
+      if( HB_ISOBJECT( 1 ) )
+      {
+            PHB_ITEM pObject = hb_param( 1, HB_IT_OBJECT );
+            PHB_ITEM pHandle = GetObjectVar( pObject, "HANDLE" );
+            if( pHandle && !HB_IS_NIL( pHandle ) )
+                  hMenu = ( HMENU ) HB_GETHANDLE( pHandle );
+            else
+            {
+                  hb_retl( 0 );
+                  return;
+            }
+      }
       else
       {
-         hb_retl( 0 );
-         return;
+            HWND handle = ( hb_pcount() > 0 && !HB_ISNIL( 1 ) ) ? ( ( HWND ) HB_PARHANDLE( 1 ) ) : aWindows[0];
+            hMenu = GetMenu( handle );
+            if( !hMenu )
+                  hMenu = ( HMENU ) HB_PARHANDLE( 1 );
       }
-   }
-   else
-   {
-      HWND handle = ( hb_pcount() > 0 && !HB_ISNIL( 1 ) ) ? ( ( HWND ) HB_PARHANDLE( 1 ) ) : aWindows[0];
-      hMenu = GetMenu( handle );
+
       if( !hMenu )
-         hMenu = ( HMENU ) HB_PARHANDLE( 1 );
-   }
+      {
+            hb_retl( 0 );
+            return;
+      }
 
-   if( !hMenu )
-   {
-      hb_retl( 0 );
-      return;
-   }
+      {
+            MENUITEMINFO mii;
+            void *hData;
+            memset( &mii, 0, sizeof( MENUITEMINFO ) );
+            mii.cbSize = sizeof( MENUITEMINFO );
+            mii.fMask = MIIM_STRING;
+            mii.dwTypeData = ( LPTSTR ) HB_PARSTR( 3, &hData, NULL );
 
-   MENUITEMINFO mii;
-   void *hData;
-   mii.cbSize = sizeof( MENUITEMINFO );
-   mii.fMask = MIIM_STRING;
-   mii.dwTypeData = ( LPTSTR ) HB_PARSTR( 3, &hData, NULL );
-
-   hb_retl( SetMenuItemInfo( hMenu, hb_parni( 2 ), 0, &mii ) ? 1 : 0 );
-   hb_strfree( hData );
+            hb_retl( SetMenuItemInfo( hMenu, hb_parni( 2 ), 0, &mii ) ? 1 : 0 );
+            hb_strfree( hData );
+      }
 }
 
 /*=============================================================================
@@ -514,9 +1057,9 @@ HB_FUNC( HWG_SETMENUCAPTION )
  *===========================================================================*/
 HB_FUNC( HWG__SETMENUITEMBITMAPS )
 {
-   hb_retl( SetMenuItemBitmaps( ( HMENU ) HB_PARHANDLE( 1 ), hb_parni( 2 ),
-               MF_BYCOMMAND, ( HBITMAP ) HB_PARHANDLE( 3 ),
-               ( HBITMAP ) HB_PARHANDLE( 4 ) ) );
+      hb_retl( SetMenuItemBitmaps( ( HMENU ) HB_PARHANDLE( 1 ), hb_parni( 2 ),
+                                   MF_BYCOMMAND, ( HBITMAP ) HB_PARHANDLE( 3 ),
+                                   ( HBITMAP ) HB_PARHANDLE( 4 ) ) );
 }
 
 /*=============================================================================
@@ -525,7 +1068,7 @@ HB_FUNC( HWG__SETMENUITEMBITMAPS )
  *===========================================================================*/
 HB_FUNC( HWG_GETMENUCHECKMARKDIMENSIONS )
 {
-   hb_retnl( ( LONG ) GetMenuCheckMarkDimensions() );
+      hb_retnl( ( LONG ) GetMenuCheckMarkDimensions() );
 }
 
 /*=============================================================================
@@ -534,7 +1077,7 @@ HB_FUNC( HWG_GETMENUCHECKMARKDIMENSIONS )
  *===========================================================================*/
 HB_FUNC( HWG_GETMENUBITMAPWIDTH )
 {
-   hb_retni( GetSystemMetrics( SM_CXMENUSIZE ) );
+      hb_retni( GetSystemMetrics( SM_CXMENUSIZE ) );
 }
 
 /*=============================================================================
@@ -543,7 +1086,7 @@ HB_FUNC( HWG_GETMENUBITMAPWIDTH )
  *===========================================================================*/
 HB_FUNC( HWG_GETMENUBITMAPHEIGHT )
 {
-   hb_retni( GetSystemMetrics( SM_CYMENUSIZE ) );
+      hb_retni( GetSystemMetrics( SM_CYMENUSIZE ) );
 }
 
 /*=============================================================================
@@ -552,7 +1095,7 @@ HB_FUNC( HWG_GETMENUBITMAPHEIGHT )
  *===========================================================================*/
 HB_FUNC( HWG_GETMENUCHECKMARKWIDTH )
 {
-   hb_retni( GetSystemMetrics( SM_CXMENUCHECK ) );
+      hb_retni( GetSystemMetrics( SM_CXMENUCHECK ) );
 }
 
 /*=============================================================================
@@ -561,7 +1104,7 @@ HB_FUNC( HWG_GETMENUCHECKMARKWIDTH )
  *===========================================================================*/
 HB_FUNC( HWG_GETMENUCHECKMARKHEIGHT )
 {
-   hb_retni( GetSystemMetrics( SM_CYMENUCHECK ) );
+      hb_retni( GetSystemMetrics( SM_CYMENUCHECK ) );
 }
 
 /*=============================================================================
@@ -570,11 +1113,11 @@ HB_FUNC( HWG_GETMENUCHECKMARKHEIGHT )
  *===========================================================================*/
 HB_FUNC( HWG_STRETCHBLT )
 {
-   hb_retl( StretchBlt( ( HDC ) HB_PARHANDLE( 1 ),
-               hb_parni( 2 ), hb_parni( 3 ), hb_parni( 4 ), hb_parni( 5 ),
-               ( HDC ) HB_PARHANDLE( 6 ),
-               hb_parni( 7 ), hb_parni( 8 ), hb_parni( 9 ), hb_parni( 10 ),
-               ( DWORD ) hb_parnl( 11 ) ) );
+      hb_retl( StretchBlt( ( HDC ) HB_PARHANDLE( 1 ),
+                           hb_parni( 2 ), hb_parni( 3 ), hb_parni( 4 ), hb_parni( 5 ),
+                           ( HDC ) HB_PARHANDLE( 6 ),
+                           hb_parni( 7 ), hb_parni( 8 ), hb_parni( 9 ), hb_parni( 10 ),
+                           ( DWORD ) hb_parnl( 11 ) ) );
 }
 
 /*=============================================================================
@@ -583,22 +1126,22 @@ HB_FUNC( HWG_STRETCHBLT )
  *===========================================================================*/
 HB_FUNC( HWG__INSERTBITMAPMENU )
 {
-   MENUITEMINFO mii;
+      MENUITEMINFO mii;
 
-   /* FIXED: the struct was left uninitialized while fMask included
-    * MIIM_ID and MIIM_DATA, so SetMenuItemInfo() was reading mii.wID
-    * and mii.dwItemData from uninitialized stack memory and writing
-    * that garbage into the menu item's command ID and item data.
-    * Only MIIM_BITMAP is actually needed here (the only field this
-    * function is meant to change is hbmpItem), so the other flags
-    * are removed; the struct is also zeroed defensively. */
-   memset( &mii, 0, sizeof( MENUITEMINFO ) );
-   mii.cbSize = sizeof( MENUITEMINFO );
-   mii.fMask = MIIM_BITMAP;
-   mii.hbmpItem = ( HBITMAP ) HB_PARHANDLE( 3 );
+      /* FIXED: the struct was left uninitialized while fMask included
+       * MIIM_ID and MIIM_DATA, so SetMenuItemInfo() was reading mii.wID
+       * and mii.dwItemData from uninitialized stack memory and writing
+       * that garbage into the menu item's command ID and item data.
+       * Only MIIM_BITMAP is actually needed here (the only field this
+       * function is meant to change is hbmpItem), so the other flags
+       * are removed; the struct is also zeroed defensively. */
+      memset( &mii, 0, sizeof( MENUITEMINFO ) );
+      mii.cbSize = sizeof( MENUITEMINFO );
+      mii.fMask = MIIM_BITMAP;
+      mii.hbmpItem = ( HBITMAP ) HB_PARHANDLE( 3 );
 
-   hb_retl( SetMenuItemInfo( ( HMENU ) HB_PARHANDLE( 1 ),
-               hb_parni( 2 ), 0, &mii ) ? TRUE : FALSE );
+      hb_retl( SetMenuItemInfo( ( HMENU ) HB_PARHANDLE( 1 ),
+                                hb_parni( 2 ), 0, &mii ) ? TRUE : FALSE );
 }
 
 /*=============================================================================
@@ -607,11 +1150,11 @@ HB_FUNC( HWG__INSERTBITMAPMENU )
  *===========================================================================*/
 HB_FUNC( HWG_MODIFYMENU )
 {
-   void *hStr;
-   hb_retl( ModifyMenu( ( HMENU ) HB_PARHANDLE( 1 ), ( UINT ) hb_parni( 2 ),
-               ( UINT ) hb_parni( 3 ), ( UINT ) hb_parni( 4 ),
-               HB_PARSTR( 5, &hStr, NULL ) ) );
-   hb_strfree( hStr );
+      void *hStr;
+      hb_retl( ModifyMenu( ( HMENU ) HB_PARHANDLE( 1 ), ( UINT ) hb_parni( 2 ),
+                           ( UINT ) hb_parni( 3 ), ( UINT ) hb_parni( 4 ),
+                           HB_PARSTR( 5, &hStr, NULL ) ) );
+      hb_strfree( hStr );
 }
 
 /*=============================================================================
@@ -620,15 +1163,15 @@ HB_FUNC( HWG_MODIFYMENU )
  *===========================================================================*/
 HB_FUNC( HWG_ENABLEMENUSYSTEMITEM )
 {
-   HMENU hMenu;
-   UINT uEnable = ( hb_pcount() < 3 || !HB_ISLOG( 3 ) || hb_parl( 3 ) ) ? MF_ENABLED : MF_GRAYED;
-   UINT uFlag = ( hb_pcount() < 4 || !HB_ISLOG( 4 ) || hb_parl( 4 ) ) ? MF_BYCOMMAND : MF_BYPOSITION;
+      HMENU hMenu;
+      UINT uEnable = ( hb_pcount() < 3 || !HB_ISLOG( 3 ) || hb_parl( 3 ) ) ? MF_ENABLED : MF_GRAYED;
+      UINT uFlag = ( hb_pcount() < 4 || !HB_ISLOG( 4 ) || hb_parl( 4 ) ) ? MF_BYCOMMAND : MF_BYPOSITION;
 
-   hMenu = ( HMENU ) GetSystemMenu( ( HWND ) HB_PARHANDLE( 1 ), 0 );
-   if( !hMenu )
-      hb_retl( FALSE );
-   else
-      hb_retl( EnableMenuItem( hMenu, hb_parni( 2 ), uFlag | uEnable ) );
+      hMenu = ( HMENU ) GetSystemMenu( ( HWND ) HB_PARHANDLE( 1 ), 0 );
+      if( !hMenu )
+            hb_retl( FALSE );
+      else
+            hb_retl( EnableMenuItem( hMenu, hb_parni( 2 ), uFlag | uEnable ) );
 }
 
 /*=============================================================================
@@ -637,59 +1180,57 @@ HB_FUNC( HWG_ENABLEMENUSYSTEMITEM )
  *===========================================================================*/
 HB_FUNC( HWG_SETMENUBACKCOLOR )
 {
-   HMENU hMenu;
+      HMENU hMenu;
 
-   if( HB_ISOBJECT( 1 ) )
-   {
-      PHB_ITEM pObject = hb_param( 1, HB_IT_OBJECT );
-      PHB_ITEM pHandle = GetObjectVar( pObject, "HANDLE" );
-      if( pHandle && !HB_IS_NIL( pHandle ) )
-         hMenu = ( HMENU ) HB_GETHANDLE( pHandle );
+      if( HB_ISOBJECT( 1 ) )
+      {
+            PHB_ITEM pObject = hb_param( 1, HB_IT_OBJECT );
+            PHB_ITEM pHandle = GetObjectVar( pObject, "HANDLE" );
+            if( pHandle && !HB_IS_NIL( pHandle ) )
+                  hMenu = ( HMENU ) HB_GETHANDLE( pHandle );
+            else
+                  return;
+      }
       else
-         return;
-   }
-   else
-   {
-      HWND handle = ( hb_pcount() > 0 && !HB_ISNIL( 1 ) ) ? ( ( HWND ) HB_PARHANDLE( 1 ) ) : aWindows[0];
-      hMenu = GetMenu( handle );
-      if( !hMenu )
-         hMenu = ( HMENU ) HB_PARHANDLE( 1 );
-   }
+      {
+            HWND handle = ( hb_pcount() > 0 && !HB_ISNIL( 1 ) ) ? ( ( HWND ) HB_PARHANDLE( 1 ) ) : aWindows[0];
+            hMenu = GetMenu( handle );
+            if( !hMenu )
+                  hMenu = ( HMENU ) HB_PARHANDLE( 1 );
+      }
 
-   if( hMenu )
-   {
-      MENUINFO mi, miOld;
-      HBRUSH hbrush = NULL;
-      HBRUSH hOldBrush = NULL;
+      if( hMenu )
+      {
+            MENUINFO mi, miOld;
+            HBRUSH hbrush = NULL;
+            HBRUSH hOldBrush = NULL;
 
-      if( hb_pcount() > 1 && !HB_ISNIL( 2 ) )
-         hbrush = CreateSolidBrush( ( COLORREF ) hb_parnl( 2 ) );
+            if( hb_pcount() > 1 && !HB_ISNIL( 2 ) )
+                  hbrush = CreateSolidBrush( ( COLORREF ) hb_parnl( 2 ) );
 
-      /* FIXED: MENUINFO.hbrBack is NOT copied by Windows - the menu
-       * keeps using this exact handle every time it repaints its
-       * background. The previous "fix" deleted the brush right after
-       * assigning it, leaving the menu with a dangling GDI handle
-       * (silent mispaint / undefined behavior on next redraw).
-       * The correct fix is to remember whatever brush the menu was
-       * using BEFORE this call, install the new one, and only then
-       * delete the OLD brush - never the one just installed. */
-      memset( &miOld, 0, sizeof( miOld ) );
-      miOld.cbSize = sizeof( miOld );
-      miOld.fMask = MIM_BACKGROUND;
-      if( GetMenuInfo( hMenu, &miOld ) )
-         hOldBrush = miOld.hbrBack;
+            /* FIXED: MENUINFO.hbrBack is NOT copied by Windows - the menu
+             * keeps using this exact handle every time it repaints its
+             * background. The previous "fix" deleted the brush right after
+             * assigning it, leaving the menu with a dangling GDI handle
+             * (silent mispaint / undefined behavior on next redraw).
+             * The correct fix is to remember whatever brush the menu was
+             * using BEFORE this call, install the new one, and only then
+             * delete the OLD brush - never the one just installed. */
+            memset( &miOld, 0, sizeof( miOld ) );
+            miOld.cbSize = sizeof( miOld );
+            miOld.fMask = MIM_BACKGROUND;
+            if( GetMenuInfo( hMenu, &miOld ) )
+                  hOldBrush = miOld.hbrBack;
 
-      memset( &mi, 0, sizeof( mi ) );
-      mi.cbSize = sizeof( mi );
-      mi.fMask = MIM_BACKGROUND | ( ( HB_ISLOG( 3 ) && !hb_parl( 3 ) ) ? 0 : MIM_APPLYTOSUBMENUS );
-      mi.hbrBack = hbrush;
-      SetMenuInfo( hMenu, &mi );
+            memset( &mi, 0, sizeof( mi ) );
+            mi.cbSize = sizeof( mi );
+            mi.fMask = MIM_BACKGROUND | ( ( HB_ISLOG( 3 ) && !hb_parl( 3 ) ) ? 0 : MIM_APPLYTOSUBMENUS );
+            mi.hbrBack = hbrush;
+            SetMenuInfo( hMenu, &mi );
 
-      if( hOldBrush && hOldBrush != hbrush )
-         DeleteObject( hOldBrush );
-   }
+            if( hOldBrush && hOldBrush != hbrush )
+                  DeleteObject( hOldBrush );
+      }
 }
 
-/* REMOVED: Obsolete ChangeMenu function (16-bit)
- * HB_FUNC( HWG_CHANGEMENU ) { ... }
- */
+/* ====================== EOF of menu_c.c ======================= */

@@ -163,3 +163,11 @@ extern BOOL   hwg_should_apps_use_dark_mode( void );
 extern HBRUSH hwg_get_dark_brush( int nKind );
 
 HB_EXTERN_END
+
+/* Menu owner-draw (font/size/bitmap) */
+HFONT hwg_GetMenuFont( HWND hWnd );
+void  hwg_ClearMenuFonts( void );
+void  hwg_ClearMenuOD( void );
+BOOL  hwg_OnMenuMeasureItem( HWND hWnd, WPARAM wParam, LPARAM lParam );
+BOOL  hwg_OnMenuDrawItem( HWND hWnd, WPARAM wParam, LPARAM lParam );
+

@@ -15,6 +15,31 @@
  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 */
 
+2026-11-11 18:09 UTC-0300  Itamar Junior  <itamarlins@gmail.com>
+   * source\winapi\menu_c.c: Implemented Owner-Draw menu support for custom fonts and bitmaps.
+                * Added MFT_OWNERDRAW conversion, handling WM_MEASUREITEM and WM_DRAWITEM
+                  to render text with custom fonts and sizes.
+                * Added TransparentBlt and DrawState support to render bitmaps,
+                  removing background colors and graying out icons on disabled items.
+                * Added native checkmark rendering (DFCS_MENUCHECK) synchronized with
+                  the internal owner-draw table and GetMenuState.
+                * Added DT_PREFIX handling to support keyboard accelerators (&).
+   * source\winapi\menu.prg: Updated menu definitions to support Owner-Draw features.
+                * Extended Hwg_DefineMenuItem, Hwg_AddMenuItem, and the internal
+                  hwg_BuildMenu to process font attributes and bitmaps.
+                * Added submenu detection using ValType() to navigate nested menus.
+                * Added safe bitmap loading to avoid crashes on missing image files.
+   * include\guilib.ch: Added the FONT clause to the Menu system commands.
+                * MENUITEM and MENUITEMCHECK now accept:
+                  [ FONT <cFont> [, <nFontSize> [, <nFontWeight> [, <lItalic> ] ] ] ]
+                * Usage example:
+                  MENUITEM "Open" ID 102 ACTION OpenFile() ;
+                           FONT "Segoe UI", 12, 700 BITMAP "open.bmp"
+   * samples\menufont.prg: Added new sample demonstrating custom menu fonts and bitmaps.
+                * Shows how to use Hwg_SetMenuFont() for global defaults.
+                * Demonstrates mixing items with FONT, BITMAP, and checkmarks.
+                * Uses HWG_CHECKMENUITEM() to toggle states dynamically.
+
 2026-11-10 20:06 UTC-0300  Itamar Junior  <itamarlins@gmail.com>
    * source/gtk4/menu.prg: Support for bitmaps in context menus.
                 Loads bitmaps into _oBitmap and inverts them in dark mode.

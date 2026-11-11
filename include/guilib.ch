@@ -1466,6 +1466,7 @@
 
 #xcommand MENUITEM <item> [ ID <nId> ]      ;
             ACTION <act>                    ;
+            [ FONT <cFont> [, <nFontSize> [, <nFontWeight> [, <lItalic> ] ] ] ] ;
             [ BITMAP <bmp> ]                ;
             [ WIDTH <nW> ]                  ;
             [ HEIGHT <nH> ]                 ;
@@ -1476,10 +1477,12 @@
           => ;
     Hwg_DefineMenuItem( <item>, <nId>, <{act}>, <.lDisabled.>, ;
                         <flag>, <key>, <bmp>, <.res.>, .f., ;
-                        <nW>, <nH>, <nBg> )
+                        <nW>, <nH>, <nBg>, ;
+                        <cFont>, <nFontSize>, <nFontWeight>, <lItalic> )
 
 #xcommand MENUITEMCHECK <item> [ ID <nId> ] ;
             [ ACTION <act> ]                ;
+            [ FONT <cFont> [, <nFontSize> [, <nFontWeight> [, <lItalic> ] ] ] ] ;
             [ BITMAP <bmp> ]                ;
             [ WIDTH <nW> ]                  ;
             [ HEIGHT <nH> ]                 ;
@@ -1490,7 +1493,8 @@
           => ;
     Hwg_DefineMenuItem( <item>, <nId>, <{act}>, <.lDisabled.>, ;
                         <flag>, <key>, <bmp>, <.res.>, .t., ;
-                        <nW>, <nH>, <nBg> )
+                        <nW>, <nH>, <nBg>, ;
+                        <cFont>, <nFontSize>, <nFontWeight>, <lItalic> )
 
 #xcommand MENUITEMBITMAP <oMain>  ID <nId> ;
             BITMAP <bmp>                  ;
