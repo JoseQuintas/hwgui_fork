@@ -15,6 +15,26 @@
  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 */
 
+2026-11-12 09:49 UTC-0300  Itamar Junior  <itamarlins@gmail.com>
+   * source\common\xml\xmlparse.c: Completed unfinished error-offset feature.
+                * Fixed -Wunused-but-set-variable warning by making ulOffset
+                  functional and exposing it to Harbour.
+                * Added HBXML_GETERROROFFSET() to return the exact byte position
+                  where the XML parsing error occurred.
+                * Added HBXML_GETERRORDESC() to translate internal error codes
+                  into human-readable English descriptions.
+                * Added HBXML_GETERRORLINE() to convert the byte offset into
+                  line and column numbers for easier debugging.
+                * Reset ulOffset at the beginning of HBXML_GETDOC() to prevent
+                  error state leakage between parsing sessions.
+   * samples\xmlparseerror.prg: New sample demonstrating XML error handling.
+                * Added XmlErrorMsg() helper that reports error code, description,
+                  byte offset, line, and column in a single message.
+                * Added XmlErrorSnippet() helper that shows the XML content around
+                  the error position with a [HERE] marker.
+                * Demonstrates three common failure modes: missing quote on
+                  attribute, mismatched closing tag, and unclosed tag.
+
 2026-11-11 21:10 UTC-0300  Itamar Junior  <itamarlins@gmail.com>
    * source\winapi\menu_c.c: Applied global font to all menu levels.
                 * Added hwg_ApplyOwnerDrawToMenu() to recursively apply owner-draw

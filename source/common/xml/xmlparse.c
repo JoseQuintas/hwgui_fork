@@ -66,8 +66,80 @@ static unsigned char *pEntity2 = NULL;
 
 void hbxml_error( int nError, unsigned char *ptr )
 {
-   nParseError = nError;
-   ulOffset = ptr - pStart;
+      nParseError = nError;
+      ulOffset = ptr - pStart;  /* Now this variable is actually used! */
+}
+
+/* =====================================================================
+ * NEW FUNCTIONS: Exposing the error offset and description to Harbour
+ * ===================================================================== */
+
+/* Returns the byte offset where the XML parsing error occurred */
+HB_FUNC( HBXML_GETERROROFFSET )
+{
+      hb_retnint( ulOffset );
+}
+
+/* Returns a human-readable description of the error code */
+HB_FUNC( HBXML_GETERRORDESC )
+{
+      int nError = hb_parni( 1 );
+      const char *szDesc;
+
+      switch( nError )
+      {
+            case 0:
+                  szDesc = "No error";
+                  break;
+            case XML_ERROR_NOT_LT:
+                  szDesc = "Expected '<' at the beginning of the document";
+                  break;
+            case XML_ERROR_NOT_GT:
+                  szDesc = "Expected '>' at the end of the tag";
+                  break;
+            case XML_ERROR_WRONG_TAG_END:
+                  szDesc = "Incorrect closing tag (tag name mismatch)";
+                  break;
+            case XML_ERROR_WRONG_END:
+                  szDesc = "Incorrect end of document (multiple root tags?)";
+                  break;
+            case XML_ERROR_WRONG_ENTITY:
+                  szDesc = "Invalid XML entity (e.g., undefined &xyz;)";
+                  break;
+            case XML_ERROR_NOT_QUOTE:
+                  szDesc = "Expected quote (\" or ') around attribute value";
+                  break;
+            case XML_ERROR_TERMINATION:
+                  szDesc = "XML document ended unexpectedly (unclosed tag)";
+                  break;
+            case XML_ERROR_FILE:
+                  szDesc = "Error opening or reading the file";
+                  break;
+            default:
+                  szDesc = "Unknown error";
+                  break;
+      }
+      hb_retc( szDesc );
+}
+
+/* Optional: Converts the byte offset into line and column numbers */
+HB_FUNC( HBXML_GETERRORLINE )
+{
+      unsigned long ul = 0;
+      int nLine = 1, nCol = 1;
+      unsigned char *ptr = pStart;
+
+      while( ul < ulOffset && ptr && *ptr )
+      {
+            if( *ptr == '\n' ) { nLine++; nCol = 1; }
+            else               { nCol++; }
+            ptr++;
+            ul++;
+      }
+
+      /* Returns the results by reference (pass pointers from Harbour) */
+      hb_storni( nLine, 1 );
+      hb_storni( nCol,  2 );
 }
 
 HB_FUNC( HBXML_SETENTITY )
@@ -663,6 +735,7 @@ HB_FUNC( HBXML_GETDOC )
       return;
    }
    nParseError = 0;
+   ulOffset = 0;   /* <-- Reset the offset for the new parsing session */
    if( !memcmp( ptr, "\xEF\xBB\xBF", 3 ) )
    {
       ptr += 3;
