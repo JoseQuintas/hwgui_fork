@@ -51,9 +51,9 @@ STATIC FUNCTION DemoString( cXml )
    nError := HBXML_GETDOC( oDoc, cXml )
 
    IF nError != XML_OK
-      MsgStop( XmlErrorMsg( nError, cXml ), "XML Parsing Error" )
+      hwg_MsgStop( XmlErrorMsg( nError, cXml ), "XML Parsing Error" )
    ELSE
-      MsgInfo( "XML parsed successfully!" )
+      hwg_MsgInfo( "XML parsed successfully!" )
    ENDIF
 
    RETURN Nil
@@ -67,7 +67,7 @@ STATIC FUNCTION DemoString( cXml )
  *   - A small snippet of the XML around the error position
  * ------------------------------------------------------------------- */
 STATIC FUNCTION XmlErrorMsg( nError, cXml )
-   LOCAL nPos, nLine, nCol, cDesc, cSnippet
+   LOCAL nPos, nLine, nCol, cDesc, cSnippet, CRLF := hb_eol()
 
    nPos  := HBXML_GETERROROFFSET()
    cDesc := HBXML_GETERRORDESC( nError )
