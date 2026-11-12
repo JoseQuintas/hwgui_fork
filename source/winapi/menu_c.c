@@ -24,6 +24,10 @@
 
 #define  FLAG_DISABLED   1
 
+/* Dark-mode helpers defined in control.c (see control.c for details) */
+extern BOOL hwg_should_apps_use_dark_mode( void );
+extern HBRUSH hwg_get_dark_brush( int nKind );
+
 /* >>> MENU-FONT-BITMAP >>> ---------------------------------------------------
  * Owner-draw menu items with customizable font, size and bitmap.
  *
@@ -362,7 +366,7 @@ BOOL hwg_OnMenuMeasureItem( HWND hWnd, WPARAM wParam, LPARAM lParam )
       mis->itemWidth  = ( UINT ) ( sz.cx + nLeftWidth + 16 );
       mis->itemHeight = ( UINT ) ( pOd->nHeight > 0
       ? pOd->nHeight
-      : ( sz.cy + 8 ) );
+      : ( sz.cy + 10 ) );
       return TRUE;
 }
 
@@ -373,11 +377,11 @@ BOOL hwg_OnMenuDrawItem( HWND hWnd, WPARAM wParam, LPARAM lParam )
       HWG_MENU_ITEM_OD *pOd;
       HFONT  hFont, hOld;
       COLORREF clrText, clrBk;
-      int    x, y;
       HBRUSH hBr;
       RECT   rc;
       int    nLeftWidth;
       BOOL   lDisabled;
+      BOOL   lDark;
 
       if( !dis || dis->CtlType != ODT_MENU )
             return FALSE;
@@ -389,17 +393,36 @@ BOOL hwg_OnMenuDrawItem( HWND hWnd, WPARAM wParam, LPARAM lParam )
       rc = dis->rcItem;
       lDisabled = ( dis->itemState & ODS_DISABLED ) ? TRUE : FALSE;
 
-      if( dis->itemState & ODS_SELECTED && !lDisabled )
+      /* Detect system dark mode via HWGUI's helper */
+      lDark = hwg_should_apps_use_dark_mode();
+
+      /* Colors: respect Dark Mode */
+      if( lDark )
       {
-            clrBk   = GetSysColor( COLOR_HIGHLIGHT );
-            clrText = GetSysColor( COLOR_HIGHLIGHTTEXT );
+            /* Dark mode palette (matching Windows 10/11 shell menus) */
+            clrBk   = RGB( 32, 32, 32 );       /* menu background   */
+            clrText = RGB( 235, 235, 235 );    /* menu text         */
+            if( lDisabled )
+                  clrText = RGB( 130, 130, 130 );
+
+            if( dis->itemState & ODS_SELECTED && !lDisabled )
+            {
+                  clrBk   = RGB( 0, 120, 215 ); /* highlight (blue) */
+                  clrText = RGB( 255, 255, 255 );
+            }
       }
       else
       {
+            /* Light mode palette (uses system colors) */
             clrBk   = GetSysColor( COLOR_MENU );
             clrText = lDisabled
             ? GetSysColor( COLOR_GRAYTEXT )
             : GetSysColor( COLOR_MENUTEXT );
+            if( dis->itemState & ODS_SELECTED && !lDisabled )
+            {
+                  clrBk   = GetSysColor( COLOR_HIGHLIGHT );
+                  clrText = GetSysColor( COLOR_HIGHLIGHTTEXT );
+            }
       }
 
       hBr = CreateSolidBrush( clrBk );
@@ -412,14 +435,14 @@ BOOL hwg_OnMenuDrawItem( HWND hWnd, WPARAM wParam, LPARAM lParam )
 
       nLeftWidth = 28;
 
+      /* --- Bitmap (icon) --- */
       if( pOd->hBmp )
       {
             BITMAP bm;
             if( GetObject( pOd->hBmp, sizeof( bm ), &bm ) )
             {
-                  nLeftWidth = bm.bmWidth + 12;
-                  x = rc.left + 6;
-                  y = rc.top + ( ( rc.bottom - rc.top ) - bm.bmHeight ) / 2;
+                  int x = rc.left + 6;
+                  int y = rc.top + ( ( rc.bottom - rc.top ) - bm.bmHeight ) / 2;
 
                   RECT rcImg = { x, y, x + bm.bmWidth, y + bm.bmHeight };
                   FillRect( dis->hDC, &rcImg, hBr );
@@ -434,64 +457,24 @@ BOOL hwg_OnMenuDrawItem( HWND hWnd, WPARAM wParam, LPARAM lParam )
                   {
                         HDC hMem = CreateCompatibleDC( dis->hDC );
                         HBITMAP hOldBmp = ( HBITMAP ) SelectObject( hMem, pOd->hBmp );
+                        BLENDFUNCTION bf;
+                        bf.BlendOp = AC_SRC_OVER;
+                        bf.BlendFlags = 0;
+                        bf.SourceConstantAlpha = 255;
+                        bf.AlphaFormat = AC_SRC_ALPHA;
 
-                        /* Try to read the alpha channel by inspecting the DIB bits.
-                         * If the image has a real alpha channel (SVG/PNG), we use AlphaBlend.
-                         * If it's fully opaque (legacy BMP), we fallback to TransparentBlt. */
-                        BOOL bHasAlpha = FALSE;
-
-                        /* Get the DIB bits from the bitmap */
-                        DIBSECTION ds;
-                        if( GetObject( pOd->hBmp, sizeof( DIBSECTION ), &ds ) && ds.dsBm.bmBits )
-                        {
-                              /* Check the first pixel's alpha channel (32-bit) */
-                              if( ds.dsBm.bmBitsPixel == 32 )
-                              {
-                                    DWORD *pixels = ( DWORD * ) ds.dsBm.bmBits;
-                                    /* If the alpha channel of the first pixel is not 0 or 255 (or it's a real alpha) */
-                                    /* A quick check: if the majority of the image has alpha < 255, it's an SVG/PNG */
-                                    /* For simplicity, checking just a few pixels or if it's not fully opaque is enough */
-                                    int i;
-                                    int totalPixels = ( bm.bmWidth * bm.bmHeight );
-                                    int alphaPixels = 0;
-                                    for( i = 0; i < totalPixels; i++ )
-                                    {
-                                          if( ( pixels[ i ] & 0xFF000000 ) < 0xFF000000 )
-                                          {
-                                                alphaPixels++;
-                                          }
-                                    }
-                                    if( alphaPixels > 0 )
-                                          bHasAlpha = TRUE;
-                              }
-                        }
-
-                        if( bHasAlpha )
-                        {
-                              BLENDFUNCTION bf;
-                              bf.BlendOp = AC_SRC_OVER;
-                              bf.BlendFlags = 0;
-                              bf.SourceConstantAlpha = 255;
-                              bf.AlphaFormat = AC_SRC_ALPHA;
-
-                              AlphaBlend( dis->hDC, x, y, bm.bmWidth, bm.bmHeight,
-                                          hMem, 0, 0, bm.bmWidth, bm.bmHeight, bf );
-                        }
-                        else
-                        {
-                              /* Legacy BMP with Magenta mask */
-                              TransparentBlt( dis->hDC, x, y, bm.bmWidth, bm.bmHeight,
-                                              hMem, 0, 0, bm.bmWidth, bm.bmHeight,
-                                              RGB(255, 0, 255) );
-                        }
+                        AlphaBlend( dis->hDC, x, y, bm.bmWidth, bm.bmHeight,
+                                    hMem, 0, 0, bm.bmWidth, bm.bmHeight, bf );
 
                         SelectObject( hMem, hOldBmp );
                         DeleteDC( hMem );
                   }
+                  nLeftWidth = bm.bmWidth + 12;
             }
       }
       else
       {
+            /* --- Checkmark (for MENUITEMCHECK) --- */
             UINT uState = GetMenuState( ( HMENU ) wParam, dis->itemID, MF_BYCOMMAND );
             BOOL lIsChecked = pOd->bChecked || ( ( uState != (UINT)-1 ) && ( uState & MF_CHECKED ) );
 
@@ -504,18 +487,80 @@ BOOL hwg_OnMenuDrawItem( HWND hWnd, WPARAM wParam, LPARAM lParam )
                   rcCheck.right  = rcCheck.left + nCheckSize;
                   rcCheck.bottom = rcCheck.top + nCheckSize;
 
-                  DrawFrameControl( dis->hDC, &rcCheck, DFC_MENU,
-                                    DFCS_MENUCHECK | ( lDisabled ? DFCS_INACTIVE : 0 ) );
+                  if( lDark )
+                  {
+                        /* Dark Mode: draw a white checkmark manually */
+                        HPEN hPen = CreatePen( PS_SOLID, 2, RGB( 235, 235, 235 ) );
+                        HPEN hOldPen = ( HPEN ) SelectObject( dis->hDC, hPen );
+                        MoveToEx( dis->hDC, rcCheck.left + 2, rcCheck.top + nCheckSize/2, NULL );
+                        LineTo( dis->hDC, rcCheck.left + nCheckSize/2, rcCheck.bottom - 2 );
+                        LineTo( dis->hDC, rcCheck.right - 2, rcCheck.top + 2 );
+                        SelectObject( dis->hDC, hOldPen );
+                        DeleteObject( hPen );
+                  }
+                  else
+                  {
+                        DrawFrameControl( dis->hDC, &rcCheck, DFC_MENU,
+                                          DFCS_MENUCHECK | ( lDisabled ? DFCS_INACTIVE : 0 ) );
+                  }
             }
       }
 
+      /* --- Text --- */
       if( pOd->pszText )
       {
             RECT rcText = rc;
             rcText.left  += nLeftWidth;
-            rcText.right -= 8;
+            rcText.right -= 20;  /* leave room for the submenu arrow */
             DrawText( dis->hDC, pOd->pszText, -1, &rcText,
                       DT_SINGLELINE | DT_VCENTER | DT_LEFT );
+      }
+
+      /* --- Submenu arrow (▶) --- */
+      {
+            MENUITEMINFO mii;
+            BOOL lHasSubMenu = FALSE;
+            memset( &mii, 0, sizeof( mii ) );
+            mii.cbSize = sizeof( mii );
+            mii.fMask = MIIM_SUBMENU;
+            if( GetMenuItemInfo( ( HMENU ) wParam, dis->itemID, FALSE, &mii ) )
+                  lHasSubMenu = ( mii.hSubMenu != NULL );
+
+            if( lHasSubMenu )
+            {
+                  int nSize = 8;
+                  int x = rc.right - nSize - 6;
+                  int y = rc.top + ( ( rc.bottom - rc.top ) - nSize ) / 2;
+                  POINT pts[3];
+                  HBRUSH hArrowBrush;
+                  HPEN   hArrowPen;
+                  HBRUSH hOldBr;
+                  HPEN   hOldPen;
+
+                  pts[0].x = x;               pts[0].y = y;
+                  pts[1].x = x;               pts[1].y = y + nSize;
+                  pts[2].x = x + nSize / 2;   pts[2].y = y + nSize / 2;
+
+                  if( lDark )
+                  {
+                        hArrowBrush = CreateSolidBrush( RGB( 235, 235, 235 ) );
+                        hArrowPen   = CreatePen( PS_SOLID, 1, RGB( 235, 235, 235 ) );
+                  }
+                  else
+                  {
+                        hArrowBrush = CreateSolidBrush( clrText );
+                        hArrowPen   = CreatePen( PS_SOLID, 1, clrText );
+                  }
+
+                  hOldBr  = ( HBRUSH ) SelectObject( dis->hDC, hArrowBrush );
+                  hOldPen = ( HPEN ) SelectObject( dis->hDC, hArrowPen );
+                  Polygon( dis->hDC, pts, 3 );
+                  SelectObject( dis->hDC, hOldBr );
+                  SelectObject( dis->hDC, hOldPen );
+
+                  DeleteObject( hArrowBrush );
+                  DeleteObject( hArrowPen );
+            }
       }
 
       SelectObject( dis->hDC, hOld );

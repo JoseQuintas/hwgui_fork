@@ -48,6 +48,14 @@ static LRESULT CALLBACK s_MDIChildWndProc( HWND, UINT, WPARAM, LPARAM );
 
 static HHOOK s_KeybHook = NULL;
 
+/* Owner-draw menu handlers defined in menu_c.c.
+ * WM_MEASUREITEM / WM_DRAWITEM are sent to the window that owns the menu
+ * (including popup/context menus tracked via TrackPopupMenu). They must be
+ * routed to these handlers, otherwise Windows falls back to DefWindowProc
+ * and owner-draw items are painted as empty/grey bars. */
+extern BOOL hwg_OnMenuMeasureItem( HWND hWnd, WPARAM wParam, LPARAM lParam );
+extern BOOL hwg_OnMenuDrawItem( HWND hWnd, WPARAM wParam, LPARAM lParam );
+
 HWND aWindows[2] = { 0, 0 };
 PHB_DYNS pSym_onEvent = NULL;
 PHB_DYNS pSym_keylist = NULL;
@@ -782,6 +790,22 @@ static LRESULT CALLBACK s_MainWndProc( HWND hWnd, UINT message,
    long int res;
    PHB_ITEM pObject = ( PHB_ITEM ) GetWindowLongPtr( hWnd, GWLP_USERDATA );
 
+   /* >>> MENU-FONT-BITMAP: owner-draw menu message routing <<<
+    * Intercept WM_MEASUREITEM / WM_DRAWITEM before dispatching to Harbour.
+    * If the handlers return TRUE the message was fully processed here and
+    * must not reach DefWindowProc (which would paint an empty item). */
+   if( message == WM_MEASUREITEM )
+   {
+         if( hwg_OnMenuMeasureItem( hWnd, wParam, lParam ) )
+               return TRUE;
+   }
+   else if( message == WM_DRAWITEM )
+   {
+         if( hwg_OnMenuDrawItem( hWnd, wParam, lParam ) )
+               return TRUE;
+   }
+   /* >>> end of owner-draw routing <<< */
+
    if( !pSym_onEvent )
       pSym_onEvent = hb_dynsymFindName( "ONEVENT" );
 
@@ -816,6 +840,19 @@ static LRESULT CALLBACK s_FrameWndProc( HWND hWnd, UINT message,
 {
    long int res;
    PHB_ITEM pObject = ( PHB_ITEM ) GetWindowLongPtr( hWnd, GWLP_USERDATA );
+
+   /* >>> MENU-FONT-BITMAP: owner-draw menu message routing <<< */
+   if( message == WM_MEASUREITEM )
+   {
+         if( hwg_OnMenuMeasureItem( hWnd, wParam, lParam ) )
+               return TRUE;
+   }
+   else if( message == WM_DRAWITEM )
+   {
+         if( hwg_OnMenuDrawItem( hWnd, wParam, lParam ) )
+               return TRUE;
+   }
+   /* >>> end of owner-draw routing <<< */
 
    if( !pSym_onEvent )
       pSym_onEvent = hb_dynsymFindName( "ONEVENT" );
@@ -871,6 +908,19 @@ static LRESULT CALLBACK s_MDIChildWndProc( HWND hWnd, UINT message,
    }
 
    pObject = ( PHB_ITEM ) GetWindowLongPtr( hWnd, GWLP_USERDATA );
+
+   /* >>> MENU-FONT-BITMAP: owner-draw menu message routing <<< */
+   if( message == WM_MEASUREITEM )
+   {
+         if( hwg_OnMenuMeasureItem( hWnd, wParam, lParam ) )
+               return TRUE;
+   }
+   else if( message == WM_DRAWITEM )
+   {
+         if( hwg_OnMenuDrawItem( hWnd, wParam, lParam ) )
+               return TRUE;
+   }
+   /* >>> end of owner-draw routing <<< */
 
    if( !pSym_onEvent )
       pSym_onEvent = hb_dynsymFindName( "ONEVENT" );

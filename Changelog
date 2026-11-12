@@ -15,6 +15,27 @@
  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 */
 
+2026-11-12 17:03 UTC-0300  Itamar Junior  <itamarlins@gmail.com>
+   * source/winapi/window.c: Fixed owner-draw menu message routing.
+                * Intercepted WM_MEASUREITEM and WM_DRAWITEM in s_MainWndProc,
+                  s_FrameWndProc, and s_MDIChildWndProc.
+                * Routed these messages to hwg_OnMenuMeasureItem() and
+                  hwg_OnMenuDrawItem() before dispatching to the Harbour ONEVENT.
+                * This fixes the issue where context menus rendered as empty
+                  grey bars with default arrows on Windows 10.
+
+   * source/winapi/menu_c.c: Added Dark Mode support and submenu arrows to
+     owner-draw menus.
+                * Integrated with HWGUI's existing dark mode infrastructure
+                  (hwg_should_apps_use_dark_mode).
+                * Updated hwg_OnMenuDrawItem to use dark background and text
+                  colors when the system is in Dark Mode.
+                * Added manual white checkmark rendering in Dark Mode (since
+                  DrawFrameControl uses light theme colors by default).
+                * Added manual submenu arrow (▶) rendering for owner-draw items,
+                  as Windows stops drawing it automatically when the item is
+                  converted to MFT_OWNERDRAW.
+
 2026-11-12 10:41 UTC-0300  Itamar Junior  <itamarlins@gmail.com>
    * samples\xmlparseerror.prg: small fix.
 
