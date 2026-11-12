@@ -17,6 +17,8 @@
 #define  FLAG_CHECK             2
 
 STATIC _aMenuDef, _oWnd, _aAccel, _nLevel, _Id, _oMenu, _oBitmap
+STATIC _cGlobalFontFace := "Segoe UI"
+STATIC _nGlobalFontSize := 12
 
 CLASS HMenu INHERIT HObject
 
@@ -159,9 +161,12 @@ FUNCTION hwg_BuildMenu( aMenuInit, hWnd, oWnd, nPosParent, lPopup )
       hMenu := aMenuInit[ 5 ]
       nPos := Len( aMenuInit[ 1 ] )
       aMenu := aMenuInit[ 1, nPosParent ]
-      /* This code is just to ensure hfrmtmpl.prg menu runtime is enabled */
+
       IIf( ValType( aMenu[ 4 ] ) == "L", aMenu[ 4 ] := .f., )
-      hMenu := hwg__AddMenuItem( hMenu, aMenu[ 2 ], nPos + 1, .T., aMenu[ 3 ], aMenu[ 4 ], .T. )
+
+      hMenu := hwg__AddMenuItem( hMenu, aMenu[ 2 ], nPos + 1, .T., aMenu[ 3 ], aMenu[ 4 ], .T., ;
+                                 _cGlobalFontFace, _nGlobalFontSize, 0, .F. )
+
       IF Len( aMenu ) < 5
          AAdd( aMenu, hMenu )
       ELSE
@@ -221,7 +226,8 @@ FUNCTION Hwg_BeginMenu( oWnd, nId, cTitle )
          aMenu := ATail( aMenu )[ 1 ]
       NEXT
       _nLevel ++
-      AAdd( aMenu, { { }, cTitle, nId, 0 } )
+      AAdd( aMenu, { { }, cTitle, nId, 0, Nil, Nil, Nil, _cGlobalFontFace, _nGlobalFontSize } )
+
    ENDIF
 
    RETURN .T.
@@ -294,6 +300,14 @@ FUNCTION Hwg_DefineMenuItem( cItem, nId, bItem, lDisabled, accFlag, accKey, ;
    ENDIF
 
    nId := IIf( nId == Nil .AND. cItem != Nil, ++ _Id, nId )
+
+   /* Inherit the global font if no specific font was provided */
+   IF cFont == Nil
+      cFont := _cGlobalFontFace
+   ENDIF
+   IF nFontSize == Nil
+      nFontSize := _nGlobalFontSize
+   ENDIF
 
    /* Load the bitmap now so it can already travel to the C level as
     * an HBITMAP. When a bitmap is present, the item is rendered via
@@ -407,76 +421,6 @@ FUNCTION hwg_DeleteMenuItem( oWnd, nId )
    RETURN Nil
 
 /* ============================================================
- * Owner-draw menu support: command extensions
- * ------------------------------------------------------------
- * MENUITEM gains a FONT clause:
- *
- *   MENUITEM "Novo" ACTION Fazer() FONT "Segoe UI", 12
- *   MENUITEM "Novo" ACTION Fazer() FONT "Segoe UI", 12, 700
- *   MENUITEM "Novo" ACTION Fazer() FONT "Segoe UI", 12, 700, .T.
- *
- * FONT may be combined with BITMAP / FROM RESOURCE / WIDTH / HEIGHT /
- * BACKCOLOR as before; the item will be rendered via owner-draw when
- * any of those is present.
- * ============================================================ */
-
-#xcommand MENU [ OF <oWnd> ] [ ID <nId> ] [ TITLE <cTitle> ] ;
-          => ;
-    Hwg_BeginMenu( <oWnd>, <nId>, <cTitle> )
-
-#xcommand CONTEXT MENU <oMenu> ;
-          => ;
-    <oMenu> := Hwg_ContextMenu()
-
-#xcommand ENDMENU           => Hwg_EndMenu()
-
-#xcommand MENUITEM <item> [ ID <nId> ]      ;
-            ACTION <act>                    ;
-            [ FONT <cFont> [, <nFontSize> [, <nFontWeight> [, <lItalic> ] ] ] ] ;
-            [ BITMAP <bmp> ]                ;
-            [ WIDTH <nW> ]                  ;
-            [ HEIGHT <nH> ]                 ;
-            [ BACKCOLOR <nBg> ]             ;
-            [<res: FROM RESOURCE>]          ;
-            [ ACCELERATOR <flag>, <key> ]   ;
-            [<lDisabled: DISABLED>]         ;
-          => ;
-    Hwg_DefineMenuItem( <item>, <nId>, <{act}>, <.lDisabled.>, ;
-                        <flag>, <key>, <bmp>, <.res.>, .f., ;
-                        <nW>, <nH>, <nBg>, ;
-                        <cFont>, <nFontSize>, <nFontWeight>, <lItalic> )
-
-#xcommand MENUITEMCHECK <item> [ ID <nId> ] ;
-            [ ACTION <act> ]                ;
-            [ FONT <cFont> [, <nFontSize> [, <nFontWeight> [, <lItalic> ] ] ] ] ;
-            [ BITMAP <bmp> ]                ;
-            [ WIDTH <nW> ]                  ;
-            [ HEIGHT <nH> ]                 ;
-            [ BACKCOLOR <nBg> ]             ;
-            [<res: FROM RESOURCE>]          ;
-            [ ACCELERATOR <flag>, <key> ]   ;
-            [<lDisabled: DISABLED>]         ;
-          => ;
-    Hwg_DefineMenuItem( <item>, <nId>, <{act}>, <.lDisabled.>, ;
-                        <flag>, <key>, <bmp>, <.res.>, .t., ;
-                        <nW>, <nH>, <nBg>, ;
-                        <cFont>, <nFontSize>, <nFontWeight>, <lItalic> )
-
-#xcommand MENUITEMBITMAP <oMain>  ID <nId> ;
-            BITMAP <bmp>                  ;
-            [<res: FROM RESOURCE>]         ;
-          => ;
-    Hwg_InsertBitmapMenu( <oMain>:menu, <nId>, <bmp>, <.res.>)
-
-#xcommand ACCELERATOR <flag>, <key>       ;
-            [ ID <nId> ]                  ;
-            ACTION <act>                  ;
-          => ;
-    Hwg_DefineAccelItem( <nId>, <{act}>, <flag>, <key> )
-
-#xcommand SEPARATOR         => Hwg_DefineMenuItem()
-
-/* ============================================================
  * Owner-draw menu support: public API
  * ============================================================ */
 
@@ -491,11 +435,17 @@ FUNCTION hwg_DeleteMenuItem( oWnd, nId )
  */
 FUNCTION Hwg_SetMenuFont( cFace, nSize, nWeight, lItalic )
 
+   /* Set default values if parameters are Nil */
    IF cFace   == Nil ; cFace   := "Segoe UI" ; ENDIF
    IF nSize   == Nil ; nSize   := 9          ; ENDIF
    IF nWeight == Nil ; nWeight := 400        ; ENDIF
    IF lItalic == Nil ; lItalic := .F.        ; ENDIF
 
+   /* Save to STATIC variables so they can be inherited by submenus and titles */
+   _cGlobalFontFace := cFace
+   _nGlobalFontSize := nSize
+
+   /* Call the C function to update the internal parameters and force owner-draw */
    RETURN HWG_SETMENUFONT_C( cFace, nSize, nWeight, lItalic )
 
 /*

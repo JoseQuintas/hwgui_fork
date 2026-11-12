@@ -220,26 +220,81 @@ static BOOL hwg_SetMenuItemStyle( HMENU hMenu, UINT nId,
       return TRUE;
 }
 
+/* Helper to recursively apply owner-draw to all items in a menu */
+static void hwg_ApplyOwnerDrawToMenu( HMENU hMenu )
+{
+      int i, nCount = GetMenuItemCount( hMenu );
+      MENUITEMINFO mii;
+
+      for( i = 0; i < nCount; i++ )
+      {
+            memset( &mii, 0, sizeof( MENUITEMINFO ) );
+            mii.cbSize = sizeof( MENUITEMINFO );
+            mii.fMask  = MIIM_FTYPE | MIIM_SUBMENU | MIIM_ID;
+
+            if( GetMenuItemInfo( hMenu, i, TRUE, &mii ) )
+            {
+                  /* Skip separators */
+                  if( !( mii.fType & MFT_SEPARATOR ) )
+                  {
+                        /* Convert to owner-draw */
+                        mii.fMask = MIIM_FTYPE;
+                        mii.fType |= MFT_OWNERDRAW;
+                        SetMenuItemInfo( hMenu, i, TRUE, &mii );
+
+                        /* Add to the internal table so it gets the global font */
+                        if( !s_FindMenuOD( mii.wID ) )
+                        {
+                              HWG_MENU_ITEM_OD *pOd;
+                              if( s_iMenuODCount < HWG_MENU_MAX_ITEMS )
+                              {
+                                    pOd = &s_aMenuOD[s_iMenuODCount++];
+                                    memset( pOd, 0, sizeof( *pOd ) );
+                                    pOd->nId = mii.wID;
+                              }
+                        }
+                  }
+
+                  /* Recurse into submenus */
+                  if( mii.hSubMenu )
+                        hwg_ApplyOwnerDrawToMenu( mii.hSubMenu );
+            }
+      }
+}
+
 HB_FUNC( HWG_SETMENUFONT_C )
 {
       void *hFace;
       LPCTSTR lpFace = HB_PARSTR( 1, &hFace, NULL );
 
+      /* Update the global font face if provided */
       if( lpFace )
             lstrcpyn( s_szMenuFontFace, lpFace, LF_FACESIZE );
 
+      /* Update the global font size if provided */
       if( !HB_ISNIL( 2 ) )
             s_iMenuFontSize = hb_parni( 2 );
 
+      /* Update the global font weight if provided */
       if( !HB_ISNIL( 3 ) )
             s_iMenuFontWeight = hb_parni( 3 );
 
+      /* Update the italic flag if provided */
       if( !HB_ISNIL( 4 ) && HB_ISLOG( 4 ) )
             s_bMenuFontItalic = hb_parl( 4 );
 
       hb_strfree( hFace );
 
+      /* Clear the font cache to force recreation with the new parameters */
       hwg_ClearMenuFonts();
+
+      /* Force all existing menus to use owner-draw with the new font */
+      if( aWindows[0] )
+      {
+            HMENU hMainMenu = GetMenu( aWindows[0] );
+            if( hMainMenu )
+                  hwg_ApplyOwnerDrawToMenu( hMainMenu );
+      }
 }
 
 /* HWG__SETMENUITEMSTYLE( hMenu, nId, cFont, nSize, nWeight, lItalic, hBmp )
@@ -561,6 +616,8 @@ HB_FUNC( HWG__ADDMENUITEM )
                         HB_RETHANDLE( hSubMenu );
 
                         nPos = GetMenuItemCount( ( HMENU ) HB_PARHANDLE( 1 ) );
+
+                        /* Set the ID for the submenu item */
                         memset( &mii, 0, sizeof( MENUITEMINFO ) );
                         mii.cbSize = sizeof( MENUITEMINFO );
                         mii.fMask = MIIM_ID;
@@ -568,6 +625,22 @@ HB_FUNC( HWG__ADDMENUITEM )
                         {
                               mii.wID = hb_parni( 5 );
                               SetMenuItemInfo( ( HMENU ) HB_PARHANDLE( 1 ), nPos - 1, TRUE, &mii );
+                        }
+
+                        /* FORCE THE SUBMENU TITLE TO BE OWNER-DRAW */
+                        {
+                              MENUITEMINFO miiOd;
+                              memset( &miiOd, 0, sizeof( miiOd ) );
+                              miiOd.cbSize = sizeof( miiOd );
+                              miiOd.fMask = MIIM_FTYPE;
+                              GetMenuItemInfo( ( HMENU ) HB_PARHANDLE( 1 ), nPos - 1, TRUE, &miiOd );
+                              miiOd.fType |= MFT_OWNERDRAW;
+                              SetMenuItemInfo( ( HMENU ) HB_PARHANDLE( 1 ), nPos - 1, TRUE, &miiOd );
+
+                              /* Register the title in the owner-draw table */
+                              hwg_SetMenuItemStyle( ( HMENU ) HB_PARHANDLE( 1 ),
+                                                    hb_parni( 5 ),
+                                                    NULL, 0, 0, FALSE, NULL );
                         }
                   }
             }
@@ -580,28 +653,42 @@ HB_FUNC( HWG__ADDMENUITEM )
                                         hb_parni( 3 ), uFlags,
                                         ( UINT_PTR ) hb_parni( 5 ), lpNewItem );
 
-            /* >>> MENU-FONT-BITMAP >>>
-             * When font and/or bitmap were supplied, mark the item as owner-draw
-             * and register its style. */
-            if( okInsert && hb_pcount() > 7 )
+            /* Force owner-draw for ALL non-separator items to apply the global font */
+            if( okInsert && !( uFlags & MF_SEPARATOR ) )
             {
-                  void *hFace;
-                  LPCTSTR lpFace = HB_PARSTR( 8, &hFace, NULL );
-                  int    nSize   = ( hb_pcount() > 8 )  ? hb_parni( 9 )  : 0;
-                  int    nW      = ( hb_pcount() > 9 )  ? hb_parni( 10 ) : 0;
-                  BOOL   lIt     = ( hb_pcount() > 10 && HB_ISLOG( 11 ) )
-                  ? hb_parl( 11 ) : FALSE;
-                  HBITMAP hBmp   = ( hb_pcount() > 11 && !HB_ISNIL( 12 ) )
-                  ? ( HBITMAP ) HB_PARHANDLE( 12 ) : NULL;
+                  void *hFace = NULL;
+                  LPCTSTR lpFace = NULL;
+                  int    nSize = 0;
+                  int    nW = 0;
+                  BOOL   lIt = FALSE;
+                  HBITMAP hBmp = NULL;
 
-                  if( lpFace || nSize > 0 || hBmp )
+                  /* Check if explicit font/bitmap parameters were passed */
+                  if( hb_pcount() > 7 )
+                  {
+                        lpFace = HB_PARSTR( 8, &hFace, NULL );
+                        nSize  = ( hb_pcount() > 8 )  ? hb_parni( 9 )  : 0;
+                        nW     = ( hb_pcount() > 9 )  ? hb_parni( 10 ) : 0;
+                        lIt    = ( hb_pcount() > 10 && HB_ISLOG( 11 ) ) ? hb_parl( 11 ) : FALSE;
+                        hBmp   = ( hb_pcount() > 11 && !HB_ISNIL( 12 ) ) ? ( HBITMAP ) HB_PARHANDLE( 12 ) : NULL;
+                  }
+
+                  /* If no explicit font was given, register the item with the global font */
+                  if( !lpFace && !hBmp )
+                  {
+                        hwg_SetMenuItemStyle( ( HMENU ) HB_PARHANDLE( 1 ),
+                                              hb_parni( 5 ),
+                                              NULL, 0, 0, FALSE, NULL );
+                  }
+                  else
                   {
                         hwg_SetMenuItemStyle( ( HMENU ) HB_PARHANDLE( 1 ),
                                               hb_parni( 5 ),
                                               lpFace, nSize, nW, lIt, hBmp );
                   }
 
-                  hb_strfree( hFace );
+                  if( hFace )
+                        hb_strfree( hFace );
             }
             /* <<< MENU-FONT-BITMAP <<< */
 

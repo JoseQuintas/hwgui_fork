@@ -15,6 +15,18 @@
  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 */
 
+2026-11-11 21:10 UTC-0300  Itamar Junior  <itamarlins@gmail.com>
+   * source\winapi\menu_c.c: Applied global font to all menu levels.
+                * Added hwg_ApplyOwnerDrawToMenu() to recursively apply owner-draw
+                  to titles and existing submenus when Hwg_SetMenuFont() is called.
+                * Enforced MFT_OWNERDRAW on submenu titles (MF_POPUP) to ensure
+                  they inherit the custom font size.
+   * source\winapi\menu.prg: Global font inheritance.
+                * Added STATIC variables _cGlobalFontFace and _nGlobalFontSize.
+                * Updated Hwg_DefineMenuItem() and Hwg_BeginMenu() to inherit the
+                  global font when no explicit FONT clause is provided.
+                * Updated hwg_BuildMenu() to pass font parameters to submenu titles.
+
 2026-11-11 18:09 UTC-0300  Itamar Junior  <itamarlins@gmail.com>
    * source\winapi\menu_c.c: Implemented Owner-Draw menu support for custom fonts and bitmaps.
                 * Added MFT_OWNERDRAW conversion, handling WM_MEASUREITEM and WM_DRAWITEM
