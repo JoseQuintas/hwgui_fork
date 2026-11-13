@@ -15,6 +15,18 @@
  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 */
 
+2026-11-13 11:00 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
+  * hwgui.hbp
+    + Added {zig}-cflag=-DHWG_ZIG_CFGUARD_STUB
+  * source/winapi/window.c
+    ! Added a stub for __guard_dispatch_icall_dummy, enabled only with
+      HWG_ZIG_CFGUARD_STUB (zig cc, Windows x64).
+      Static linking with zig pulls in mingw_cfguard_support.obj from
+      libmingw32, which references this symbol but nothing defines it:
+      "lld-link: error: undefined symbol: __guard_dispatch_icall_dummy".
+      The stub is the "no Control Flow Guard" dispatcher (jmp *%rax).
+      MSYS2 clang and gcc builds are not affected.
+
 2026-11-12 21:45 UTC-0300  Itamar Junior  <itamarlins@gmail.com>
    * contrib\activex\htmlfunc.c, contrib\qhtm\hwg_qhtm.c,
      source\common\editor\hcedit_w.c, source\winapi\registry.c:

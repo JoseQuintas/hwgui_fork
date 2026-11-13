@@ -29,6 +29,8 @@ hwgui.hbc
 # -cflag=-DHWG_USE_POINTER_ITEM
 # "{unix}-cflag=`pkg-config --cflags gtk+-2.0`"
 
+{zig}-cflag=-DHWG_ZIG_CFGUARD_STUB
+
 @hwgui.hbm
 
 # ============== EOF of hwgui.hbp ====================

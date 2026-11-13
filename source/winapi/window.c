@@ -1653,5 +1653,17 @@ HB_FUNC( HWG_SETAPPLOCALE )
 {
 }
 
+/* Provides the symbol expected by mingw_cfguard_support.obj.
+ Needed only when building with zig cc (Windows x64).
+ Enabled by -DHWG_ZIG_CFGUARD_STUB (see hwgui.hbp). */
+#if defined( HWG_ZIG_CFGUARD_STUB ) && defined( _WIN32 ) && ( defined( __x86_64__ ) || defined( _M_X64 ) )
+__asm__(
+      ".text\n"
+      ".globl __guard_dispatch_icall_dummy\n"
+      "__guard_dispatch_icall_dummy:\n"
+      "   jmp *%rax\n"
+);
+#endif
+
 /*  ----------------------- EOF of window.c ------------------------ */
 
