@@ -8,7 +8,9 @@
 
 #define HB_OS_WIN_32_USED
 
-#define _WIN32_WINNT 0x0400
+#ifndef _WIN32_WINNT
+   #define _WIN32_WINNT 0x0A00
+#endif
 #define OEMRESOURCE
 #include <windows.h>
 

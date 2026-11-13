@@ -55,7 +55,9 @@
  *
  */
 
-#define _WIN32_WINNT 0x400
+#ifndef _WIN32_WINNT
+   #define _WIN32_WINNT 0x0A00
+#endif
 #include <windows.h>
 #include <tchar.h>
 

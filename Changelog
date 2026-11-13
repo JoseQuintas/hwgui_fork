@@ -15,6 +15,14 @@
  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 */
 
+2026-11-12 21:45 UTC-0300  Itamar Junior  <itamarlins@gmail.com>
+   * contrib\activex\htmlfunc.c, contrib\qhtm\hwg_qhtm.c,
+     source\common\editor\hcedit_w.c, source\winapi\registry.c:
+                * Replaced _WIN32_WINNT 0x0400/0x400 with #ifndef guard
+                  + 0x0A00 (Windows 10) fallback. Eliminates the
+                  -Wmacro-redefined warning from Clang/Zig when the
+                  command line already defines -D_WIN32_WINNT=0x0A00.
+
 2026-11-12 17:03 UTC-0300  Itamar Junior  <itamarlins@gmail.com>
    * source/winapi/window.c: Fixed owner-draw menu message routing.
                 * Intercepted WM_MEASUREITEM and WM_DRAWITEM in s_MainWndProc,
