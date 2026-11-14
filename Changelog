@@ -15,6 +15,15 @@
  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 */
 
+2026-11-14 15:42 UTC-0300  Itamar Junior  <itamarlins@gmail.com>
+   * utils\bincnt\addbatitem.prg: Fixed critical container corruption on delete.
+                * HBinC:Del() was only blanking the object's name in memory
+                  instead of removing it from the internal array.
+                * Added hb_ADel( ::aObjects, n, .T. ) to physically shrink
+                  the array. This prevents HBinC:Add() from miscalculating
+                  the next object's offset and overwriting the file header
+                  when the last item is deleted.
+
 2026-11-13 11:00 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
   * hwgui.hbp
     + Added {zig}-cflag=-DHWG_ZIG_CFGUARD_STUB

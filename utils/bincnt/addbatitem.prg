@@ -261,15 +261,13 @@ METHOD Del( cObjName ) CLASS HBinC
 
    FSeek( ::handle, HEAD_LEN + ::nPassLen + ::aObjects[n,OBJ_ADDR] + 1, FS_SET )
    FWrite( ::handle, Replicate( ' ', Len(cObjName)+4 ) )
-   ::aObjects[n,OBJ_NAME] := ::aObjects[n,OBJ_TYPE] := ""
 
-   /* FIXED: the item counter and the catalogue length were not being
-    * updated on delete.  The header kept reporting the old item count
-    * (and the old catalogue size) until the next Pack(), and Pack()
-    * only rewrote the header if the *count* changed - which it did,
-    * but callers reading nItems between Del() and Pack() got the wrong
-    * value.  Update both counters here so the object is consistent
-    * with the file as soon as the delete returns. */
+   /* FIXED: Remove the item from the array and shrink it.
+      Setting the name to "" keeps the array length unchanged,
+      which makes Add() miscalculate the offset and corrupt the file
+      if the deleted item was the last one. */
+   hb_ADel( ::aObjects, n, .T. )
+
    ::nItems  --
    ::nCntLen -= Len(cObjName) + CNT_FIX_LEN
 
