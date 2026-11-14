@@ -13,10 +13,10 @@
 
 #include <commctrl.h>
 #if defined(__MINGW32__) || defined(__MINGW64__) || defined(__WATCOMC__)
-#include <prsht.h>
+   #include <prsht.h>
 #endif
 #if defined(__DMC__)
-#define GetWindowLongPtr GetWindowLong
+   #define GetWindowLongPtr GetWindowLong
 #endif
 
 #include "hbapiitm.h"
@@ -30,6 +30,10 @@ static INT_PTR CALLBACK s_ModalDlgProc( HWND, UINT, WPARAM, LPARAM );
 static INT_PTR CALLBACK s_DlgProc( HWND, UINT, WPARAM, LPARAM );
 static INT_PTR CALLBACK s_PSPProc( HWND, UINT, WPARAM, LPARAM );
 static UINT CALLBACK s_PSPProcRelease( HWND, UINT, LPPROPSHEETPAGE );
+
+/* External functions from menu_c.c for Owner-Draw menus */
+extern BOOL hwg_OnMenuMeasureItem( HWND hWnd, WPARAM wParam, LPARAM lParam );
+extern BOOL hwg_OnMenuDrawItem( HWND hWnd, WPARAM wParam, LPARAM lParam );
 
 #define	WND_DLG_RESOURCE       10
 #define	WND_DLG_NORESOURCE     11
@@ -781,9 +785,22 @@ static INT_PTR CALLBACK s_ModalDlgProc( HWND hDlg, UINT uMsg, WPARAM wParam, LPA
       LONG_PTR res;
       PHB_ITEM pObject;
 
+      /* Add WM_MEASUREITEM handling for menus */
+      if( uMsg == WM_MEASUREITEM )
+      {
+            if( hwg_OnMenuMeasureItem( hDlg, wParam, lParam ) )
+                  return TRUE;
+      }
+
+      /* Unified WM_DRAWITEM handling (Tabs + Menus) */
       if( uMsg == WM_DRAWITEM )
       {
+            /* Tab drawing (original code) */
             if( hwg_draw_tab_item( ( const DRAWITEMSTRUCT * ) lParam ) )
+                  return TRUE;
+
+            /* Menu drawing (calls the function in menu_c.c) */
+            if( hwg_OnMenuDrawItem( hDlg, wParam, lParam ) )
                   return TRUE;
       }
 
@@ -841,10 +858,22 @@ static INT_PTR CALLBACK s_DlgProc( HWND hDlg, UINT uMsg, WPARAM wParam, LPARAM l
       PHB_ITEM pObject;
       BOOL fDestroying = FALSE;
 
-      /* Owner-draw rendering of the tabs (grayed out when disabled) */
+      /* Add WM_MEASUREITEM handling for menus */
+      if( uMsg == WM_MEASUREITEM )
+      {
+            if( hwg_OnMenuMeasureItem( hDlg, wParam, lParam ) )
+                  return TRUE;
+      }
+
+      /* Unified WM_DRAWITEM handling (Tabs + Menus) */
       if( uMsg == WM_DRAWITEM )
       {
+            /* Tab drawing (original code) */
             if( hwg_draw_tab_item( ( const DRAWITEMSTRUCT * ) lParam ) )
+                  return TRUE;
+
+            /* Menu drawing (calls the function in menu_c.c) */
+            if( hwg_OnMenuDrawItem( hDlg, wParam, lParam ) )
                   return TRUE;
       }
 

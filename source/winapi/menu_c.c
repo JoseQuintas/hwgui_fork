@@ -58,6 +58,9 @@ typedef struct _HWG_MENU_ITEM_OD
       TCHAR  *pszText;
       BOOL    bDisabled;
       BOOL    bChecked;
+      BOOL    bSubMenu;   /* item opens a submenu (cascade arrow needed) */
+      BOOL    bUsed;      /* slot in use */
+      HMENU   hMenu;      /* menu that owns the item (IDs can repeat across menus) */
       int     nHeight;
       HBITMAP hBmp;
       HFONT   hFont;   /* per-item font; NULL means "use global" */
@@ -78,13 +81,119 @@ typedef struct { HWND hWnd; HFONT hFont; } HWG_MENU_FONT_ENTRY;
 static HWG_MENU_FONT_ENTRY s_aMenuFonts[HWG_MENU_MAX_FONTS];
 static int s_iMenuFontCount = 0;
 
-static HWG_MENU_ITEM_OD *s_FindMenuOD( UINT nId )
+static void s_FreeMenuODSlot( HWG_MENU_ITEM_OD *p )
+{
+      if( p->pszText )
+            hb_xfree( p->pszText );
+      if( p->hFont )
+            DeleteObject( p->hFont );
+      memset( p, 0, sizeof( *p ) );
+}
+
+/* Exact lookup: the same command ID may exist in several menus
+ * (main menu, context menus...), so the owner HMENU is part of the key. */
+static HWG_MENU_ITEM_OD *s_FindMenuOD( HMENU hMenu, UINT nId )
 {
       int i;
       for( i = 0; i < s_iMenuODCount; i++ )
-            if( s_aMenuOD[i].nId == nId )
+            if( s_aMenuOD[i].bUsed && s_aMenuOD[i].hMenu == hMenu && s_aMenuOD[i].nId == nId )
                   return &s_aMenuOD[i];
       return NULL;
+}
+
+/* Lookup used by WM_MEASUREITEM / WM_DRAWITEM: the slot index + 1 is stored
+ * in the menu item's dwItemData, so there is no ambiguity between menus. */
+static HWG_MENU_ITEM_OD *s_MenuODFromData( ULONG_PTR nData )
+{
+      if( nData >= 1 && nData <= ( ULONG_PTR ) s_iMenuODCount && s_aMenuOD[nData - 1].bUsed )
+            return &s_aMenuOD[nData - 1];
+      return NULL;
+}
+
+static HWG_MENU_ITEM_OD *s_AllocMenuOD( HMENU hMenu, UINT nId )
+{
+      int i, j, nPass;
+
+      for( nPass = 0; nPass < 2; nPass++ )
+      {
+            i = -1;
+            for( j = 0; j < s_iMenuODCount; j++ )
+            {
+                  if( !s_aMenuOD[j].bUsed )
+                  {
+                        i = j;
+                        break;
+                  }
+            }
+
+            if( i < 0 && s_iMenuODCount < HWG_MENU_MAX_ITEMS )
+                  i = s_iMenuODCount++;
+
+            if( i >= 0 )
+            {
+                  memset( &s_aMenuOD[i], 0, sizeof( s_aMenuOD[i] ) );
+                  s_aMenuOD[i].bUsed = TRUE;
+                  s_aMenuOD[i].hMenu = hMenu;
+                  s_aMenuOD[i].nId   = nId;
+                  return &s_aMenuOD[i];
+            }
+
+            /* Table full: drop entries of menus that no longer exist */
+            for( i = 0; i < s_iMenuODCount; i++ )
+                  if( s_aMenuOD[i].bUsed && !IsMenu( s_aMenuOD[i].hMenu ) )
+                        s_FreeMenuODSlot( &s_aMenuOD[i] );
+      }
+      return NULL;
+}
+
+/* Releases the entries of hMenu and of all its submenus (before DestroyMenu) */
+static void s_ReleaseMenuOD( HMENU hMenu )
+{
+      int i, nCount = GetMenuItemCount( hMenu );
+      MENUITEMINFO mii;
+
+      for( i = 0; i < nCount; i++ )
+      {
+            memset( &mii, 0, sizeof( mii ) );
+            mii.cbSize = sizeof( mii );
+            mii.fMask  = MIIM_ID | MIIM_SUBMENU;
+            if( GetMenuItemInfo( hMenu, i, TRUE, &mii ) )
+            {
+                  HWG_MENU_ITEM_OD *p = s_FindMenuOD( hMenu, mii.wID );
+                  if( p )
+                        s_FreeMenuODSlot( p );
+                  if( mii.hSubMenu )
+                        s_ReleaseMenuOD( mii.hSubMenu );
+            }
+      }
+}
+
+/* Reads the item caption into pOd->pszText (replacing any previous text) */
+static void s_ReadMenuText( HMENU hMenu, UINT uItem, BOOL bByPos, HWG_MENU_ITEM_OD *pOd )
+{
+      MENUITEMINFO mt;
+      LPTSTR buf;
+
+      memset( &mt, 0, sizeof( mt ) );
+      mt.cbSize = sizeof( mt );
+      mt.fMask  = MIIM_STRING;
+      if( GetMenuItemInfo( hMenu, uItem, bByPos, &mt ) )
+      {
+            buf = ( LPTSTR ) hb_xgrab( ( mt.cch + 1 ) * sizeof( TCHAR ) );
+            buf[0] = 0;
+            mt.dwTypeData = buf;
+            mt.cch = mt.cch + 1;
+            if( GetMenuItemInfo( hMenu, uItem, bByPos, &mt ) )
+            {
+                  HB_SIZE nLen = lstrlen( buf );
+                  if( pOd->pszText )
+                        hb_xfree( pOd->pszText );
+                  pOd->pszText = ( TCHAR * ) hb_xgrab( ( nLen + 1 ) * sizeof( TCHAR ) );
+                  CopyMemory( pOd->pszText, buf, nLen * sizeof( TCHAR ) );
+                  pOd->pszText[nLen] = 0;
+            }
+            hb_xfree( buf );
+      }
 }
 
 /* Creates (or reuses) an HFONT for hWnd. Cached so it is not leaked on
@@ -109,7 +218,7 @@ HFONT hwg_GetMenuFont( HWND hWnd )
                   s_iMenuFontWeight,
                   s_bMenuFontItalic ? TRUE : FALSE,
                   FALSE, FALSE,
-                  ANSI_CHARSET,             /* <-- CORRIGE OS ACENTOS (ç, ã) */
+                  ANSI_CHARSET,             /* fixes accented characters (c-cedilla, a-tilde) */
                                      OUT_DEFAULT_PRECIS,
                                      CLIP_DEFAULT_PRECIS,
                                      CLEARTYPE_QUALITY,
@@ -149,54 +258,52 @@ void hwg_ClearMenuOD( void )
 }
 
 /* Internal helper: marks item nId as owner-draw, stores font/bitmap info.
- * Called from HWG__ADDMENUITEM and from the HWG__SETMENUITEMSTYLE HB_FUNC. */
+ * Called from HWG__ADDMENUITEM and from the HWG__SETMENUITEMSTYLE HB_FUNC.
+ * The table slot index is stored in the item's dwItemData. */
 static BOOL hwg_SetMenuItemStyle( HMENU hMenu, UINT nId,
                                   LPCTSTR lpFace, int nSize, int nWeight,
                                   BOOL lItalic, HBITMAP hBmp )
 {
       HWG_MENU_ITEM_OD *pOd;
       MENUITEMINFO mii;
+      BOOL bAlready;
 
       memset( &mii, 0, sizeof( mii ) );
       mii.cbSize = sizeof( mii );
       mii.fMask  = MIIM_FTYPE;
-      mii.fType  = MFT_OWNERDRAW;
-      if( !SetMenuItemInfo( hMenu, nId, FALSE, &mii ) )
+      if( !GetMenuItemInfo( hMenu, nId, FALSE, &mii ) )
             return FALSE;
+      bAlready = ( mii.fType & MFT_OWNERDRAW ) ? TRUE : FALSE;
 
-      pOd = s_FindMenuOD( nId );
+      pOd = s_FindMenuOD( hMenu, nId );
+
+      /* A freshly inserted (not yet owner-draw) item must never inherit the
+       * data of an old entry with the same handle/ID: start from scratch. */
+      if( pOd && !bAlready )
+      {
+            s_FreeMenuODSlot( pOd );
+            pOd = NULL;
+      }
       if( !pOd )
       {
-            if( s_iMenuODCount >= HWG_MENU_MAX_ITEMS )
+            pOd = s_AllocMenuOD( hMenu, nId );
+            if( !pOd )
                   return FALSE;
-            pOd = &s_aMenuOD[s_iMenuODCount++];
-            memset( pOd, 0, sizeof( *pOd ) );
-            pOd->nId = nId;
       }
 
-      /* Copy the current caption so owner-draw has the text to render */
-      if( !pOd->pszText )
+      /* Copy the current caption (before converting the item) */
+      if( !bAlready || !pOd->pszText )
+            s_ReadMenuText( hMenu, nId, FALSE, pOd );
+
+      memset( &mii, 0, sizeof( mii ) );
+      mii.cbSize     = sizeof( mii );
+      mii.fMask      = MIIM_FTYPE | MIIM_DATA;
+      mii.fType      = MFT_OWNERDRAW;
+      mii.dwItemData = ( ULONG_PTR ) ( pOd - s_aMenuOD ) + 1;
+      if( !SetMenuItemInfo( hMenu, nId, FALSE, &mii ) )
       {
-            MENUITEMINFO mt;
-            LPTSTR buf;
-            memset( &mt, 0, sizeof( mt ) );
-            mt.cbSize = sizeof( mt );
-            mt.fMask  = MIIM_STRING;
-            if( GetMenuItemInfo( hMenu, nId, FALSE, &mt ) )
-            {
-                  buf = ( LPTSTR ) hb_xgrab( ( mt.cch + 1 ) * sizeof( TCHAR ) );
-                  buf[0] = 0;
-                  mt.dwTypeData = buf;
-                  mt.cch = mt.cch + 1;
-                  if( GetMenuItemInfo( hMenu, nId, FALSE, &mt ) )
-                  {
-                        HB_SIZE nLen = lstrlen( buf );
-                        pOd->pszText = ( TCHAR * ) hb_xgrab( ( nLen + 1 ) * sizeof( TCHAR ) );
-                        CopyMemory( pOd->pszText, buf, nLen * sizeof( TCHAR ) );
-                        pOd->pszText[nLen] = 0;
-                  }
-                  hb_xfree( buf );
-            }
+            s_FreeMenuODSlot( pOd );
+            return FALSE;
       }
 
       /* Per-item font, when explicitly given */
@@ -238,30 +345,40 @@ static void hwg_ApplyOwnerDrawToMenu( HMENU hMenu )
 
             if( GetMenuItemInfo( hMenu, i, TRUE, &mii ) )
             {
+                  HMENU hSub = mii.hSubMenu;
+
                   /* Skip separators */
                   if( !( mii.fType & MFT_SEPARATOR ) )
                   {
-                        /* Convert to owner-draw */
-                        mii.fMask = MIIM_FTYPE;
-                        mii.fType |= MFT_OWNERDRAW;
-                        SetMenuItemInfo( hMenu, i, TRUE, &mii );
+                        HWG_MENU_ITEM_OD *pOd = s_FindMenuOD( hMenu, mii.wID );
 
-                        /* Add to the internal table so it gets the global font */
-                        if( !s_FindMenuOD( mii.wID ) )
+                        if( !pOd )
                         {
-                              HWG_MENU_ITEM_OD *pOd;
-                              if( s_iMenuODCount < HWG_MENU_MAX_ITEMS )
-                              {
-                                    pOd = &s_aMenuOD[s_iMenuODCount++];
-                                    memset( pOd, 0, sizeof( *pOd ) );
-                                    pOd->nId = mii.wID;
-                              }
+                              pOd = s_AllocMenuOD( hMenu, mii.wID );
+                              if( pOd && !( mii.fType & MFT_OWNERDRAW ) )
+                                    s_ReadMenuText( hMenu, i, TRUE, pOd );
+                        }
+
+                        if( pOd )
+                        {
+                              MENUITEMINFO mi2;
+
+                              if( hSub )
+                                    pOd->bSubMenu = TRUE;
+
+                              /* Convert to owner-draw and link the slot */
+                              memset( &mi2, 0, sizeof( mi2 ) );
+                              mi2.cbSize     = sizeof( mi2 );
+                              mi2.fMask      = MIIM_FTYPE | MIIM_DATA;
+                              mi2.fType      = mii.fType | MFT_OWNERDRAW;
+                              mi2.dwItemData = ( ULONG_PTR ) ( pOd - s_aMenuOD ) + 1;
+                              SetMenuItemInfo( hMenu, i, TRUE, &mi2 );
                         }
                   }
 
                   /* Recurse into submenus */
-                  if( mii.hSubMenu )
-                        hwg_ApplyOwnerDrawToMenu( mii.hSubMenu );
+                  if( hSub )
+                        hwg_ApplyOwnerDrawToMenu( hSub );
             }
       }
 }
@@ -335,7 +452,7 @@ BOOL hwg_OnMenuMeasureItem( HWND hWnd, WPARAM wParam, LPARAM lParam )
       if( !mis || mis->CtlType != ODT_MENU )
             return FALSE;
 
-      pOd = s_FindMenuOD( ( UINT ) mis->itemID );
+      pOd = s_MenuODFromData( ( ULONG_PTR ) mis->itemData );
       if( !pOd )
             return FALSE;
 
@@ -382,13 +499,20 @@ BOOL hwg_OnMenuDrawItem( HWND hWnd, WPARAM wParam, LPARAM lParam )
       int    nLeftWidth;
       BOOL   lDisabled;
       BOOL   lDark;
+      HMENU  hOwnerMenu;
+
+      HB_SYMBOL_UNUSED( wParam );
 
       if( !dis || dis->CtlType != ODT_MENU )
             return FALSE;
 
-      pOd = s_FindMenuOD( ( UINT ) dis->itemID );
+      pOd = s_MenuODFromData( ( ULONG_PTR ) dis->itemData );
       if( !pOd )
             return FALSE;
+
+      /* FIXED: for ODT_MENU the HMENU that owns the item is in
+       * dis->hwndItem. wParam is NOT the HMENU in WM_DRAWITEM. */
+      hOwnerMenu = ( HMENU ) dis->hwndItem;
 
       rc = dis->rcItem;
       lDisabled = ( dis->itemState & ODS_DISABLED ) ? TRUE : FALSE;
@@ -475,7 +599,7 @@ BOOL hwg_OnMenuDrawItem( HWND hWnd, WPARAM wParam, LPARAM lParam )
       else
       {
             /* --- Checkmark (for MENUITEMCHECK) --- */
-            UINT uState = GetMenuState( ( HMENU ) wParam, dis->itemID, MF_BYCOMMAND );
+            UINT uState = GetMenuState( hOwnerMenu, dis->itemID, MF_BYCOMMAND );
             BOOL lIsChecked = pOd->bChecked || ( ( uState != (UINT)-1 ) && ( uState & MF_CHECKED ) );
 
             if( lIsChecked )
@@ -516,51 +640,35 @@ BOOL hwg_OnMenuDrawItem( HWND hWnd, WPARAM wParam, LPARAM lParam )
                       DT_SINGLELINE | DT_VCENTER | DT_LEFT );
       }
 
-      /* --- Submenu arrow (▶) --- */
+      /* --- Submenu arrow ---
+       * Windows draws its own cascade arrow AFTER WM_DRAWITEM for owner-draw
+       * popup items, using COLOR_MENUTEXT (black). In dark mode that arrow is
+       * almost invisible on the dark background. So we draw our own arrow with
+       * the current text color and then exclude the arrow area from the clip
+       * region, which prevents the system from painting over it.
+       * The menu bar (top-level items) has no arrow, so it is skipped. */
+      if( pOd->bSubMenu && hOwnerMenu != GetMenu( hWnd ) )
       {
-            MENUITEMINFO mii;
-            BOOL lHasSubMenu = FALSE;
-            memset( &mii, 0, sizeof( mii ) );
-            mii.cbSize = sizeof( mii );
-            mii.fMask = MIIM_SUBMENU;
-            if( GetMenuItemInfo( ( HMENU ) wParam, dis->itemID, FALSE, &mii ) )
-                  lHasSubMenu = ( mii.hSubMenu != NULL );
+            int cx = rc.right - 11;
+            int cy = rc.top + ( rc.bottom - rc.top ) / 2;
+            POINT pt[3];
+            HBRUSH hArrowBr = CreateSolidBrush( clrText );
+            HPEN   hArrowPen = CreatePen( PS_SOLID, 1, clrText );
+            HBRUSH hOldBr = ( HBRUSH ) SelectObject( dis->hDC, hArrowBr );
+            HPEN   hOldPen = ( HPEN ) SelectObject( dis->hDC, hArrowPen );
 
-            if( lHasSubMenu )
-            {
-                  int nSize = 8;
-                  int x = rc.right - nSize - 6;
-                  int y = rc.top + ( ( rc.bottom - rc.top ) - nSize ) / 2;
-                  POINT pts[3];
-                  HBRUSH hArrowBrush;
-                  HPEN   hArrowPen;
-                  HBRUSH hOldBr;
-                  HPEN   hOldPen;
+            pt[0].x = cx - 2;  pt[0].y = cy - 4;
+            pt[1].x = cx - 2;  pt[1].y = cy + 4;
+            pt[2].x = cx + 2;  pt[2].y = cy;
+            Polygon( dis->hDC, pt, 3 );
 
-                  pts[0].x = x;               pts[0].y = y;
-                  pts[1].x = x;               pts[1].y = y + nSize;
-                  pts[2].x = x + nSize / 2;   pts[2].y = y + nSize / 2;
+            SelectObject( dis->hDC, hOldPen );
+            SelectObject( dis->hDC, hOldBr );
+            DeleteObject( hArrowPen );
+            DeleteObject( hArrowBr );
 
-                  if( lDark )
-                  {
-                        hArrowBrush = CreateSolidBrush( RGB( 235, 235, 235 ) );
-                        hArrowPen   = CreatePen( PS_SOLID, 1, RGB( 235, 235, 235 ) );
-                  }
-                  else
-                  {
-                        hArrowBrush = CreateSolidBrush( clrText );
-                        hArrowPen   = CreatePen( PS_SOLID, 1, clrText );
-                  }
-
-                  hOldBr  = ( HBRUSH ) SelectObject( dis->hDC, hArrowBrush );
-                  hOldPen = ( HPEN ) SelectObject( dis->hDC, hArrowPen );
-                  Polygon( dis->hDC, pts, 3 );
-                  SelectObject( dis->hDC, hOldBr );
-                  SelectObject( dis->hDC, hOldPen );
-
-                  DeleteObject( hArrowBrush );
-                  DeleteObject( hArrowPen );
-            }
+            /* Block the system arrow (drawn after we return) */
+            ExcludeClipRect( dis->hDC, rc.right - 24, rc.top, rc.right, rc.bottom );
       }
 
       SelectObject( dis->hDC, hOld );
@@ -674,18 +782,18 @@ HB_FUNC( HWG__ADDMENUITEM )
 
                         /* FORCE THE SUBMENU TITLE TO BE OWNER-DRAW */
                         {
-                              MENUITEMINFO miiOd;
-                              memset( &miiOd, 0, sizeof( miiOd ) );
-                              miiOd.cbSize = sizeof( miiOd );
-                              miiOd.fMask = MIIM_FTYPE;
-                              GetMenuItemInfo( ( HMENU ) HB_PARHANDLE( 1 ), nPos - 1, TRUE, &miiOd );
-                              miiOd.fType |= MFT_OWNERDRAW;
-                              SetMenuItemInfo( ( HMENU ) HB_PARHANDLE( 1 ), nPos - 1, TRUE, &miiOd );
+                              HWG_MENU_ITEM_OD *pSubOd;
 
                               /* Register the title in the owner-draw table */
                               hwg_SetMenuItemStyle( ( HMENU ) HB_PARHANDLE( 1 ),
                                                     hb_parni( 5 ),
                                                     NULL, 0, 0, FALSE, NULL );
+
+                              /* Remember that this item has a submenu, so
+                               * WM_DRAWITEM can draw the cascade arrow */
+                              pSubOd = s_FindMenuOD( ( HMENU ) HB_PARHANDLE( 1 ), ( UINT ) hb_parni( 5 ) );
+                              if( pSubOd )
+                                    pSubOd->bSubMenu = TRUE;
                         }
                   }
             }
@@ -757,7 +865,13 @@ HB_FUNC( HWG__CREATESUBMENU )
       mii.hSubMenu = hSubMenu;
 
       if( SetMenuItemInfo( ( HMENU ) HB_PARHANDLE( 1 ), hb_parni( 2 ), 0, &mii ) )
+      {
+            /* The item now has a submenu: flag it for the cascade arrow */
+            HWG_MENU_ITEM_OD *pOd = s_FindMenuOD( ( HMENU ) HB_PARHANDLE( 1 ), ( UINT ) hb_parni( 2 ) );
+            if( pOd )
+                  pOd->bSubMenu = TRUE;
             HB_RETHANDLE( hSubMenu );
+      }
       else
       {
             /* FIXED: SetMenuItemInfo failed - hSubMenu was never attached to
@@ -862,7 +976,7 @@ HB_FUNC( HWG_CHECKMENUITEM )
             {
                   CheckMenuItem( hTargetMenu, nId, MF_BYCOMMAND | uCheck );
 
-                  pOd = s_FindMenuOD( nId );
+                  pOd = s_FindMenuOD( hTargetMenu, nId );
                   if( pOd )
                         pOd->bChecked = ( uCheck == MF_CHECKED );
 
@@ -1015,7 +1129,13 @@ HB_FUNC( HWG_TRACKMENU )
  *===========================================================================*/
 HB_FUNC( HWG_DESTROYMENU )
 {
-      hb_retl( DestroyMenu( ( HMENU ) HB_PARHANDLE( 1 ) ) );
+      HMENU hMenu = ( HMENU ) HB_PARHANDLE( 1 );
+
+      /* Free the owner-draw data of this menu and its submenus */
+      if( hMenu && IsMenu( hMenu ) )
+            s_ReleaseMenuOD( hMenu );
+
+      hb_retl( DestroyMenu( hMenu ) );
 }
 
 /*=============================================================================
@@ -1178,7 +1298,23 @@ HB_FUNC( HWG_SETMENUCAPTION )
             mii.fMask = MIIM_STRING;
             mii.dwTypeData = ( LPTSTR ) HB_PARSTR( 3, &hData, NULL );
 
-            hb_retl( SetMenuItemInfo( hMenu, hb_parni( 2 ), 0, &mii ) ? 1 : 0 );
+            {
+                  BOOL ok = SetMenuItemInfo( hMenu, hb_parni( 2 ), 0, &mii );
+                  HWG_MENU_ITEM_OD *pOd = s_FindMenuOD( hMenu, ( UINT ) hb_parni( 2 ) );
+
+                  /* Owner-draw items draw from our own copy of the caption */
+                  if( pOd && mii.dwTypeData )
+                  {
+                        HB_SIZE nLen = lstrlen( mii.dwTypeData );
+                        if( pOd->pszText )
+                              hb_xfree( pOd->pszText );
+                        pOd->pszText = ( TCHAR * ) hb_xgrab( ( nLen + 1 ) * sizeof( TCHAR ) );
+                        CopyMemory( pOd->pszText, mii.dwTypeData, nLen * sizeof( TCHAR ) );
+                        pOd->pszText[nLen] = 0;
+                        ok = TRUE;
+                  }
+                  hb_retl( ok ? 1 : 0 );
+            }
             hb_strfree( hData );
       }
 }

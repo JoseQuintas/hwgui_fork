@@ -15,6 +15,19 @@
  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 */
 
+2026-11-14 20:53 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
+  * source\winapi\dialog.c: Added Owner-Draw menu support inside dialogs.
+     * Added WM_MEASUREITEM and WM_DRAWITEM handling in both
+       s_ModalDlgProc and s_DlgProc.
+     * Delegated rendering to hwg_OnMenuMeasureItem() and
+       hwg_OnMenuDrawItem() from menu_c.c.
+  * source/winapi/menu_c.c
+    ! Owner-draw menus: submenu arrow now drawn with the item text color
+      (visible in Dark Mode) and the system arrow is clipped out.
+    ! hwg_OnMenuDrawItem(): owner HMENU taken from dis->hwndItem instead
+      of wParam (submenu detection and checkmark state were failing).
+    + Added bSubMenu flag to HWG_MENU_ITEM_OD; menu bar items get no arrow.
+
 2026-11-14 15:42 UTC-0300  Itamar Junior  <itamarlins@gmail.com>
    * utils\bincnt\addbatitem.prg: Fixed critical container corruption on delete.
                 * HBinC:Del() was only blanking the object's name in memory
