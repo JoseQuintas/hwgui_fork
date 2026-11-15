@@ -535,37 +535,63 @@ HB_FUNC( HWG_CREATEBUTTON )
       HB_RETHANDLE( hBtn );
 }
 
+HB_FUNC( HWG_CREATEBROWSE )
+{
+      HWND hWndBrw;
+      DWORD dwStyle = hb_parnl( 3 );
+      void * hStr;
+
+      /* Remove WS_HSCROLL and WS_BORDER. We will draw our own thin border. */
+      dwStyle = dwStyle & ~WS_HSCROLL;
+      dwStyle = dwStyle & ~WS_BORDER;
+
+      hWndBrw = CreateWindowEx( 0,
+                                TEXT( "HBOARD" ),
+                                HB_PARSTR( 8, &hStr, NULL ),
+                                WS_CHILD | WS_VISIBLE | dwStyle,
+                                hb_parni( 4 ), hb_parni( 5 ),
+                                hb_parni( 6 ), hb_parni( 7 ),
+                                ( HWND ) HB_PARHANDLE( 1 ),
+                                ( HMENU )( UINT_PTR ) hb_parni( 2 ),
+                                GetModuleHandle( NULL ), NULL );
+      hb_strfree( hStr );
+
+      if ( hwg_should_apps_use_dark_mode() && hWndBrw ) {
+            SetWindowTheme( hWndBrw, L"DarkMode_Explorer", NULL );
+      }
+
+      HB_RETHANDLE( hWndBrw );
+}
+
 /*=============================================================================
  * HWG_CREATEEDIT()
- * Creates an edit control
+ * Creates an edit (text box) control
  *===========================================================================*/
 HB_FUNC( HWG_CREATEEDIT )
 {
-   ULONG ulStyle = hb_parnl( 3 );
-   ULONG ulStyleEx = ( ulStyle & WS_BORDER ) ? WS_EX_CLIENTEDGE : 0;
-   HWND hWndEdit;
-
-   if( ( ulStyle & WS_BORDER ) )
-      ulStyle &= ~WS_BORDER;
-   hWndEdit = CreateWindowEx( ulStyleEx,
-         TEXT( "EDIT" ),
-         NULL,
-         WS_CHILD | WS_VISIBLE | ulStyle,
-         hb_parni( 4 ), hb_parni( 5 ),
-         hb_parni( 6 ), hb_parni( 7 ),
-         ( HWND ) HB_PARHANDLE( 1 ),
-         ( HMENU )( UINT_PTR ) hb_parni( 2 ), GetModuleHandle( NULL ), NULL );
-
-   if( hb_pcount() > 7 )
-   {
+      HWND hWndEdit;
+      DWORD dwStyle = hb_parnl( 3 );
       void * hStr;
-      LPCTSTR lpText = HB_PARSTR( 8, &hStr, NULL );
-      if( lpText )
-         SendMessage( hWndEdit, WM_SETTEXT, 0, ( LPARAM ) lpText );
-      hb_strfree( hStr );
-   }
 
-   HB_RETHANDLE( hWndEdit );
+      /* Removed WS_EX_CLIENTEDGE to avoid the thick, white 3D border in Dark Mode.
+       *        The standard WS_BORDER (if present in dwStyle) will draw a thin 1px line. */
+      hWndEdit = CreateWindowEx( 0,
+                                 TEXT( "EDIT" ),
+                                 HB_PARSTR( 8, &hStr, NULL ),
+                                 WS_CHILD | WS_VISIBLE | dwStyle,
+                                 hb_parni( 4 ), hb_parni( 5 ),
+                                 hb_parni( 6 ), hb_parni( 7 ),
+                                 ( HWND ) HB_PARHANDLE( 1 ),
+                                 ( HMENU )( UINT_PTR ) hb_parni( 2 ),
+                                 GetModuleHandle( NULL ), NULL );
+      hb_strfree( hStr );
+
+      /* Apply Dark Mode to the edit control (fixes text selection color and caret) */
+      if ( hwg_should_apps_use_dark_mode() && hWndEdit ) {
+            SetWindowTheme( hWndEdit, L"DarkMode_Explorer", NULL );
+      }
+
+      HB_RETHANDLE( hWndEdit );
 }
 
 /*=============================================================================
@@ -585,30 +611,6 @@ HB_FUNC( HWG_CREATECOMBO )
          NULL );
 
    HB_RETHANDLE( hCombo );
-}
-
-/*=============================================================================
- * HWG_CREATEBROWSE()
- * Creates a browse (grid) control
- *===========================================================================*/
-HB_FUNC( HWG_CREATEBROWSE )
-{
-   HWND hWndBrw;
-   DWORD dwStyle = hb_parnl( 3 );
-   void * hStr;
-
-   hWndBrw = CreateWindowEx( ( dwStyle & WS_BORDER ) ? WS_EX_CLIENTEDGE : 0,
-         TEXT( "HBOARD" ),
-         HB_PARSTR( 8, &hStr, NULL ),
-         WS_CHILD | WS_VISIBLE | dwStyle,
-         hb_parni( 4 ), hb_parni( 5 ),
-         hb_parni( 6 ), hb_parni( 7 ),
-         ( HWND ) HB_PARHANDLE( 1 ),
-         ( HMENU )( UINT_PTR ) hb_parni( 2 ),
-         GetModuleHandle( NULL ), NULL );
-   hb_strfree( hStr );
-
-   HB_RETHANDLE( hWndBrw );
 }
 
 /*=============================================================================
@@ -2142,6 +2144,44 @@ HB_FUNC( HWG_INITWINCTRL )
          GWLP_WNDPROC, ( LONG_PTR ) WinCtrlProc );
 }
 
+#define HWG_DARKBOARD_BORDER_RGB   RGB( 60, 60, 60 )
+
+/*=============================================================================
+ * hwg_dark_board_edge()
+ *
+ * HBOARD windows (HBrowse) are created with WS_EX_CLIENTEDGE. The classic
+ * sunken edge is bright on the bottom/right, which looks thick on a dark
+ * window. After the default non-client paint (scroll bars included) the edge
+ * is repainted: outer pixel in a dark grey, inner pixel in the dark window
+ * colour, so it reads as a thin 1px frame.
+ *===========================================================================*/
+static void hwg_dark_board_edge( HWND hWnd )
+{
+      HDC    hdc;
+      RECT   r;
+      HBRUSH hBorder;
+      int    nB, i;
+
+      nB  = GetSystemMetrics( SM_CXEDGE );     /* 2 for a client edge */
+      hdc = GetWindowDC( hWnd );
+      if( !hdc )
+            return;
+
+      GetWindowRect( hWnd, &r );
+      OffsetRect( &r, -r.left, -r.top );
+
+      hBorder = CreateSolidBrush( HWG_DARKBOARD_BORDER_RGB );
+      FrameRect( hdc, &r, hBorder );                         /* outer pixel */
+      for( i = 1; i < nB; i++ )
+      {
+            InflateRect( &r, -1, -1 );
+            FrameRect( hdc, &r, hwg_get_dark_brush( 0 ) );   /* inner pixel(s) */
+      }
+
+      DeleteObject( hBorder );
+      ReleaseDC( hWnd, hdc );
+}
+
 /*=============================================================================
  * WinCtrlProc()
  * Window control procedure
@@ -2151,6 +2191,16 @@ LRESULT CALLBACK WinCtrlProc( HWND hWnd, UINT message, WPARAM wParam,
 {
    long int res;
    PHB_ITEM pObject = ( PHB_ITEM ) GetWindowLongPtr( hWnd, GWLP_USERDATA );
+
+   /* Dark mode: replace the thick sunken edge by a thin dark frame. The
+    * default procedure still draws the scroll bars. */
+   if( message == WM_NCPAINT && hwg_should_apps_use_dark_mode() &&
+         ( GetWindowLong( hWnd, GWL_EXSTYLE ) & WS_EX_CLIENTEDGE ) )
+   {
+         LRESULT lr = DefWindowProc( hWnd, message, wParam, lParam );
+         hwg_dark_board_edge( hWnd );
+         return lr;
+   }
 
    if( !pSym_onEvent )
       pSym_onEvent = hb_dynsymFindName( "ONEVENT" );

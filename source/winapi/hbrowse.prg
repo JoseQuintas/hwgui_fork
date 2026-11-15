@@ -700,24 +700,28 @@ METHOD Paint( lLostFocus )  CLASS HBrowse
 
    (lLostFocus)
 
-   /* Default cell palette, mode-aware.  Previously hard-coded to the
-    * light system scheme; in dark mode we need a dark background with
-    * light text so cells do not stare as white blocks against the
-    * dark dialog background. */
+   /* Default cell palette, mode-aware. */
    IF hwg_ShouldAppsUseDarkMode()
       IF ::tcolor    == Nil ; ::tcolor    := hwg_DarkThemeColor( 1 ) ; ENDIF
       IF ::bcolor    == Nil ; ::bcolor    := hwg_DarkThemeColor( 0 ) ; ENDIF
-      IF ::httcolor  == Nil ; ::httcolor  := hwg_DarkThemeColor( 1 ) ; ENDIF
-      IF ::htbcolor  == Nil ; ::htbcolor  := hwg_DarkThemeColor( 2 ) ; ENDIF
+
       IF ::tcolorSel == Nil ; ::tcolorSel := hwg_DarkThemeColor( 1 ) ; ENDIF
       IF ::bcolorSel == Nil ; ::bcolorSel := hwg_Rgb( 0, 120, 215 )  ; ENDIF
+
+      /* FIXED: Make the active cell inherit the row's selection color
+         to avoid the dual-tone (gray/blue) look in dark mode. */
+      IF ::httcolor  == Nil ; ::httcolor  := ::tcolorSel ; ENDIF
+      IF ::htbcolor  == Nil ; ::htbcolor  := ::bcolorSel ; ENDIF
    ELSE
       IF ::tcolor    == Nil ; ::tcolor    := 0 ; ENDIF
       IF ::bcolor    == Nil ; ::bcolor    := hwg_ColorC2N( "FFFFFF" ) ; ENDIF
-      IF ::httcolor  == Nil ; ::httcolor  := hwg_ColorC2N( "FFFFFF" ) ; ENDIF
-      IF ::htbcolor  == Nil ; ::htbcolor  := 2896388 ; ENDIF
+
       IF ::tcolorSel == Nil ; ::tcolorSel := hwg_ColorC2N( "FFFFFF" ) ; ENDIF
       IF ::bcolorSel == Nil ; ::bcolorSel := hwg_ColorC2N( "808080" ) ; ENDIF
+
+      /* FIXED: Same fix for light mode. */
+      IF ::httcolor  == Nil ; ::httcolor  := ::tcolorSel ; ENDIF
+      IF ::htbcolor  == Nil ; ::htbcolor  := ::bcolorSel ; ENDIF
    ENDIF
 
    pps := hwg_Definepaintstru()
@@ -867,6 +871,20 @@ METHOD Paint( lLostFocus )  CLASS HBrowse
             hwg_Fillrect( hDC, x1, aCoors[2], ::x2, ::y2, ::brush:handle )
          ENDIF
       ENDIF
+
+      /* --- THIN BORDER (left, right and bottom), dark mode only ---
+       * The native edge is repainted in dark tones by control.c; this 1px
+       * line on the client edges is the visible frame. The top is the header. */
+      IF hwg_ShouldAppsUseDarkMode()
+         IF ::oPenSep != Nil
+            hwg_Selectobject( hDC, ::oPenSep:handle )
+            hwg_Drawline( hDC, ::x1, ::y1, ::x1, ::y2 )               // left
+            hwg_Drawline( hDC, ::x2 - 1, ::y1, ::x2 - 1, ::y2 )       // right
+            hwg_Drawline( hDC, ::x1, ::y2 - 1, ::x2, ::y2 - 1 )       // bottom
+         ENDIF
+      ENDIF
+
+      /* --- FIM DO DESENHO DA BORDA --- */
 
       IF ::lBuffering
          hwg_BitBlt( hDCReal, 0, 0, aCoors[3] - aCoors[1], aCoors[4] - aCoors[2], hDC, 0, 0, SRCCOPY )

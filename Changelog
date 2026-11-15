@@ -15,6 +15,17 @@
  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 */
 
+2026-11-15 17:38 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
+  * source/winapi/control.c
+    * Added hwg_dark_board_edge() and a WM_NCPAINT handler in
+      WinCtrlProc(): in dark mode HBOARD windows (HBrowse) with
+      WS_EX_CLIENTEDGE get a thin dark frame instead of the thick sunken
+      edge, which was bright on the right and bottom.
+  * source/winapi/hbrowse.prg
+    * HBrowse:Paint(): in dark mode a thin 1px border is drawn on the
+      left, right and bottom edges with the separator pen, in the same
+      darker colour as the grid lines.
+
 2026-11-15 12:23 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
   * source/winapi/control.c
     * hwg_DarkGroupProc(): WM_ERASEBKGND no longer fills the whole group
