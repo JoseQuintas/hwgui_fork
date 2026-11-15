@@ -889,7 +889,27 @@ HB_FUNC( HWG__CREATESUBMENU )
  *===========================================================================*/
 HB_FUNC( HWG__SETMENU )
 {
-      hb_retl( SetMenu( ( HWND ) HB_PARHANDLE( 1 ), ( HMENU ) HB_PARHANDLE( 2 ) ) );
+      HWND  hWnd  = ( HWND ) HB_PARHANDLE( 1 );
+      HMENU hMenu = ( HMENU ) HB_PARHANDLE( 2 );
+      BOOL  ok    = SetMenu( hWnd, hMenu );
+
+      /* Dark mode: only the items are owner-draw, so the rest of the menu bar
+       * (the area after the last title) is painted by Windows with its light
+       * system colour. Give the bar and its submenus the dark brush. The brush
+       * is the shared one from control.c and must never be deleted here. */
+      if( ok && hMenu && hwg_should_apps_use_dark_mode() )
+      {
+            MENUINFO mi;
+
+            memset( &mi, 0, sizeof( mi ) );
+            mi.cbSize  = sizeof( mi );
+            mi.fMask   = MIM_BACKGROUND | MIM_APPLYTOSUBMENUS;
+            mi.hbrBack = hwg_get_dark_brush( 0 );
+            SetMenuInfo( hMenu, &mi );
+            DrawMenuBar( hWnd );
+      }
+
+      hb_retl( ok );
 }
 
 /*=============================================================================
@@ -1115,12 +1135,46 @@ HB_FUNC( HWG_DELETEMENU )
 HB_FUNC( HWG_TRACKMENU )
 {
       HWND hWnd = ( HWND ) HB_PARHANDLE( 4 );
+      HMENU hMenu = ( HMENU ) HB_PARHANDLE( 1 );
+      HBRUSH hDarkBrush = NULL;
+      MENUINFO mi;
+      BOOL bResult;
+
+      /* Create a temporary dark brush for the menu background */
+      if( hwg_should_apps_use_dark_mode() && hMenu )
+      {
+            hDarkBrush = CreateSolidBrush( RGB( 32, 32, 32 ) );
+
+            memset( &mi, 0, sizeof( mi ) );
+            mi.cbSize  = sizeof( mi );
+            mi.fMask   = MIM_BACKGROUND | MIM_APPLYTOSUBMENUS;
+            mi.hbrBack = hDarkBrush;
+            SetMenuInfo( hMenu, &mi );
+      }
+
       SetForegroundWindow( hWnd );
-      hb_retl( TrackPopupMenu( ( HMENU ) HB_PARHANDLE( 1 ),
-                               HB_ISNIL( 5 ) ? TPM_RIGHTALIGN : hb_parni( 5 ),
-                               hb_parni( 2 ), hb_parni( 3 ),
-                               0, hWnd, NULL ) );
+
+      /* This call blocks until the menu is closed */
+      bResult = TrackPopupMenu( hMenu,
+                                HB_ISNIL( 5 ) ? TPM_RIGHTALIGN : hb_parni( 5 ),
+                                hb_parni( 2 ), hb_parni( 3 ),
+                                0, hWnd, NULL );
+
       PostMessage( hWnd, 0, 0, 0 );
+
+      /* CLEANUP: Free the owner-draw slots and the brush after the menu is closed.
+       *        This prevents the 512-item limit from being reached and memory leaks. */
+      if( hMenu && IsMenu( hMenu ) )
+      {
+            s_ReleaseMenuOD( hMenu ); /* Clears the font/icon cache for this menu */
+      }
+
+      if( hDarkBrush )
+      {
+            DeleteObject( hDarkBrush );
+      }
+
+      hb_retl( bResult );
 }
 
 /*=============================================================================
@@ -1496,7 +1550,8 @@ HB_FUNC( HWG_SETMENUBACKCOLOR )
             mi.hbrBack = hbrush;
             SetMenuInfo( hMenu, &mi );
 
-            if( hOldBrush && hOldBrush != hbrush )
+            /* Never delete the shared dark brush (see hwg_get_dark_brush) */
+            if( hOldBrush && hOldBrush != hbrush && hOldBrush != hwg_get_dark_brush( 0 ) )
                   DeleteObject( hOldBrush );
       }
 }

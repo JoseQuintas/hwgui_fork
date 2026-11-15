@@ -15,6 +15,19 @@
  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 */
 
+2026-11-15 20:44 UTC-0300  Itamar Junior  <itamarlins@gmail.com>
+   * source\winapi\menu_c.c: Fixed context menu losing owner-draw style.
+                * Added s_ReleaseMenuOD() in HWG_TRACKMENU() and HWG_DESTROYMENU()
+                  to clear the 512-item array, preventing style loss on frequent use.
+                * Used a temporary brush for dark mode to avoid GDI leaks.
+   * source\winapi\control.c: Native Windows Dark Mode initialization.
+                * Added hwg_theme_init_once() and FlushMenuThemes (uxtheme 136)
+                  to force native popups and tooltips to dark theme.
+                * Added hwg_dark_board_edge() for thin dark borders on HBOARD.
+   * utils\bincnt\bincnt.prg: Added Dark Mode support.
+                * Replaced hardcoded light-mode colors with dynamic RGB values
+                  based on hwg_ShouldAppsUseDarkMode().
+
 2026-11-15 17:38 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
   * source/winapi/control.c
     * Added hwg_dark_board_edge() and a WM_NCPAINT handler in

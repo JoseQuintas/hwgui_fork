@@ -263,6 +263,13 @@ HB_FUNC( HWG_INITCOMMONCONTROLSEX )
 BOOL hwg_theme_init_once( void )
 {
       s_InitCommonControls();
+
+      /* Tell Windows this process is dark-mode aware, so the parts it paints
+       * itself (popup menu frames, tooltips...) follow the theme. Must run
+       * before any window is created. */
+      if( hwg_should_apps_use_dark_mode() )
+            hwg_set_preferred_app_mode( HWG_LOCAL_APPMODE_FORCEDARK );
+
       return TRUE;
 }
 
@@ -4301,10 +4308,24 @@ BOOL hwg_should_apps_use_dark_mode( void )
       return s_bResult;
 }
 
+typedef void ( WINAPI * HWG_PFN_FLUSHMENUTHEMES )( void );
+
 int hwg_set_preferred_app_mode( int nMode )
 {
+      int nRet;
+
       s_LoadDarkModeProcs();
-      return s_pfnSetPreferredAppMode ? s_pfnSetPreferredAppMode( nMode ) : -1;
+      nRet = s_pfnSetPreferredAppMode ? s_pfnSetPreferredAppMode( nMode ) : -1;
+
+      /* FlushMenuThemes (uxtheme ordinal 136): popup menus pick up the new mode */
+      if( s_hUxTheme )
+      {
+            HWG_PFN_FLUSHMENUTHEMES pfnFlush = ( HWG_PFN_FLUSHMENUTHEMES )
+            GetProcAddress( s_hUxTheme, MAKEINTRESOURCEA( 136 ) );
+            if( pfnFlush )
+                  pfnFlush();
+      }
+      return nRet;
 }
 
 /*=============================================================================

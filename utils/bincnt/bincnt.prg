@@ -29,6 +29,7 @@
 
 STATIC oBrw, oContainer, lCntUpdated := .F., cCntFile
 STATIC cHead := "hwgbc"
+STATIC lDark
 
 FUNCTION Main( cContainer )
 
@@ -37,6 +38,8 @@ FUNCTION Main( cContainer )
    LOCAL aColors
    LOCAL oStyle
    LOCAL bRClick
+
+   lDark := hwg_ShouldAppsUseDarkMode()
 
 #ifdef __HWGUI_GTK4__
    /*
@@ -84,7 +87,11 @@ FUNCTION Main( cContainer )
       RETURN Nil
    }
 
-   PREPARE FONT oMainFont NAME "Georgia" WIDTH 0 HEIGHT - 17 CHARSET 4
+   #ifdef __PLATFORM__WINDOWS
+      PREPARE FONT oMainFont NAME "Georgia" WIDTH 0 HEIGHT - 17 CHARSET 0 // 0 FOR ANSI_CHARSET -> 4 Not exist
+   #else
+      PREPARE FONT oMainFont NAME "Noto Sans" WIDTH 0 HEIGHT - 17
+   #endif
 
    INIT WINDOW oMainW MAIN TITLE "Binary container manager" ;
       AT 200, 0 SIZE 600, 540 FONT oMainFont ON EXIT {||CntClose()}
@@ -135,9 +142,19 @@ FUNCTION Main( cContainer )
    oBrw:AddColumn( HColumn():New( "Type",{ |value,o|o:aArray[o:nCurrent,2] },"C",8 ) )
    oBrw:AddColumn( HColumn():New( "Size",{ |value,o|o:aArray[o:nCurrent,4] },"N",14,0 ) )
 
-   oBrw:oStyleHead := oStyle
-   oBrw:bcolorSel := oBrw:htbcolor := 0xeeeeee
-   oBrw:tcolorSel := oBrw:httcolor := 0
+   IF lDark
+      /* Dark: gradient dark darker, light text, muted 1px frame */
+      oBrw:oStyleHead   := HStyle():New( { 0x3C3C3C, 0x2D2D2D }, 2, Nil, 1, 0xEEEEEE )
+      oBrw:headColor    := 0xEEEEEE
+      oBrw:sepColor     := 0x505050
+      oBrw:sepColorHdr  := 0x707070
+   ELSE
+      /* Default values */
+      oBrw:oStyleHead := oStyle
+      oBrw:bcolorSel  := oBrw:htbcolor := 0xeeeeee
+      oBrw:tcolorSel  := oBrw:httcolor := 0
+   ENDIF
+
    oBrw:aHeadPadding[2] := oBrw:aHeadPadding[4] := 4
    oBrw:lInFocus := .T.
 
