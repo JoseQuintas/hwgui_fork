@@ -15,6 +15,25 @@
  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 */
 
+2026-11-15 12:23 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
+  * source/winapi/control.c
+    * hwg_DarkGroupProc(): WM_ERASEBKGND no longer fills the whole group
+      box. The group box is above its siblings in the Z-order and is
+      WS_EX_TRANSPARENT, so it was painted after them and wiped out
+      owner-draw SAYs placed inside it (they showed once, then went
+      black). Only the frame band is erased now.
+  * source/winapi/hcontrol.prg
+    * HStatic:Paint(): in dark mode a bordered SAY without BACKCOLOR uses
+      the edit palette, soft white text and a grey border. BACKCOLOR and
+      TEXTCOLOR given by the program still take precedence.
+    * HGroup:New(): added WS_CLIPSIBLINGS.
+  * source/winapi/hcwindow.prg
+    * onCtlColor(): in dark mode HSTATIC/HLINE now honor TEXTCOLOR and
+      BACKCOLOR given by the program (the theme palette is only the
+      default).
+    + Added ContrastColor() to pick black/white text when only BACKCOLOR
+      is given.
+
 2026-11-14 20:53 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
   * source\winapi\dialog.c: Added Owner-Draw menu support inside dialogs.
      * Added WM_MEASUREITEM and WM_DRAWITEM handling in both

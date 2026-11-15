@@ -302,6 +302,18 @@ METHOD ApplyDarkMode() CLASS HCustomWindow
 
    RETURN Nil
 
+/* Returns black or white, whichever reads better over the background
+ * color nBack (COLORREF, 0x00BBGGRR). Used when the program supplies
+ * BACKCOLOR but no TEXTCOLOR, so the text never vanishes (for example
+ * light text over a white background). */
+STATIC FUNCTION ContrastColor( nBack )
+
+   LOCAL nR := Int( nBack % 256 )
+   LOCAL nG := Int( nBack / 256 ) % 256
+   LOCAL nB := Int( nBack / 65536 ) % 256
+
+   RETURN iif( ( nR * 299 + nG * 587 + nB * 114 ) / 1000 > 140, 0, 16777215 )
+
 STATIC FUNCTION onCtlColorListBox( oWnd, wParam, lParam )
 
    HB_SYMBOL_UNUSED(oWnd)
@@ -374,6 +386,7 @@ STATIC FUNCTION onDestroy( oWnd )
    oWnd:End()
 
    RETURN 1
+
 STATIC FUNCTION onCtlColor( oWnd, wParam, lParam )
 
    LOCAL oCtrl   := oWnd:FindControl( , lParam )
@@ -395,8 +408,19 @@ STATIC FUNCTION onCtlColor( oWnd, wParam, lParam )
 
       IF oCtrl:className() == "HSTATIC" .OR. ;
          oCtrl:className() == "HLINE"
+
+         /* Colors supplied by the program always win. The dark palette
+          * is only the default when no color was given. */
+         IF oCtrl:bcolor != NIL .AND. oCtrl:brush != NIL
+            hwg_SetBkColor( wParam, oCtrl:bcolor )
+            hwg_SetTextColor( wParam, iif( oCtrl:tcolor != NIL, ;
+               oCtrl:tcolor, ContrastColor( oCtrl:bcolor ) ) )
+            RETURN oCtrl:brush:handle
+         ENDIF
+
          hwg_SetBkColor( wParam, hwg_DarkThemeColor( 0 ) )
-         hwg_SetTextColor( wParam, hwg_DarkThemeColor( 1 ) )
+         hwg_SetTextColor( wParam, iif( oCtrl:tcolor != NIL, ;
+            oCtrl:tcolor, hwg_DarkThemeColor( 1 ) ) )
          hwg_SetTransparentMode( wParam, .T. )
          RETURN hwg_GetStockBrush( 5 )
       ENDIF
@@ -431,6 +455,9 @@ STATIC FUNCTION onCtlColor( oWnd, wParam, lParam )
    IF oCtrl != NIL
       IF oCtrl:tcolor != NIL
          hwg_Settextcolor( wParam, oCtrl:tcolor )
+      ELSEIF oCtrl:bcolor != NIL
+         /* Only BACKCOLOR given: pick a readable text color */
+         hwg_Settextcolor( wParam, ContrastColor( oCtrl:bcolor ) )
       ELSEIF lDarkBg
          hwg_Settextcolor( wParam, hwg_DarkThemeColor( 1 ) )
       ELSE
@@ -674,3 +701,5 @@ EXIT PROCEDURE Hwg_ExitProcedure
    Hwg_ExitProc()
 
    RETURN
+
+/* ====================== EOF of hcwindow.prg ======================= */

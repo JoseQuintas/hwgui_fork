@@ -4366,13 +4366,33 @@ static LRESULT CALLBACK hwg_DarkGroupProc( HWND hWnd, UINT message,
       if( pOld == NULL )
             return DefWindowProc( hWnd, message, wParam, lParam );
 
-      /* Handle background erasing to prevent grey artifacts/stripes */
+      /* Erase only the frame band, never the interior: the group box is
+       * above its siblings in the Z-order and WS_EX_TRANSPARENT makes it be
+       * painted after them, so filling the whole client rectangle wipes out
+       * owner-draw controls (SAYs) placed inside it. */
       if( message == WM_ERASEBKGND )
       {
-            HDC hdc = ( HDC ) wParam;
-            RECT rc;
+            HDC    hdc = ( HDC ) wParam;
+            RECT   rc;
+            SIZE   szH;
+            HFONT  hFont, hOldFont = NULL;
+            int    nSaved;
+
             GetClientRect( hWnd, &rc );
+
+            hFont = ( HFONT ) SendMessage( hWnd, WM_GETFONT, 0, 0 );
+            if( hFont )
+                  hOldFont = ( HFONT ) SelectObject( hdc, hFont );
+            GetTextExtentPoint32( hdc, TEXT( "Ag" ), 2, &szH );
+            if( hOldFont )
+                  SelectObject( hdc, hOldFont );
+
+            nSaved = SaveDC( hdc );
+            /* Keep the interior (below the top line) untouched */
+            ExcludeClipRect( hdc, rc.left + 2, rc.top + szH.cy / 2 + 2,
+                             rc.right - 2, rc.bottom - 2 );
             FillRect( hdc, &rc, hwg_GetEffectiveBrush( hWnd ) );
+            RestoreDC( hdc, nSaved );
             return 1;
       }
 

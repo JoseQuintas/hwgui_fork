@@ -421,6 +421,7 @@ METHOD Paint( hDC ) CLASS HStatic
    LOCAL nOldColor, nStyleDraw, oPen, oParent
    LOCAL nBgColor, nBrColor, nR, nG, nB, nBrightness
    LOCAL hDCmem, hBmp, hOldBmp, oBgBrush
+   LOCAL lDark := hwg_ShouldAppsUseDarkMode()
 
    /* Vertical centering for owner-draw statics */
    IF ::nStyleDraw != Nil .AND. ;
@@ -448,7 +449,13 @@ METHOD Paint( hDC ) CLASS HStatic
          ENDIF
       ENDDO
       IF Empty( nBgColor )
-         nBgColor := Iif( hwg_ShouldAppsUseDarkMode(), hwg_DarkThemeColor( 0 ), hwg_Getsyscolor( COLOR_WINDOW ) )
+         nBgColor := Iif( lDark, hwg_DarkThemeColor( 0 ), hwg_Getsyscolor( COLOR_WINDOW ) )
+      ENDIF
+
+      /* Dark mode, bordered SAY without an explicit BACKCOLOR: use the
+       * edit-field palette (same as a GET) so the box stands out. */
+      IF lDark .AND. hwg_bitand( ::nStyleDraw, WS_BORDER ) != 0
+         nBgColor := hwg_DarkThemeColor( 2 )
       ENDIF
    ENDIF
 
@@ -463,7 +470,9 @@ METHOD Paint( hDC ) CLASS HStatic
       oBgBrush:Release()
 
       IF hwg_bitand( ::nStyleDraw, WS_BORDER ) != 0
-         oPen := HPen():Add( BS_SOLID, 1, hwg_Getsyscolor( COLOR_WINDOWFRAME ) )
+         /* COLOR_WINDOWFRAME is black: invisible on a dark window */
+         oPen := HPen():Add( BS_SOLID, 1, Iif( lDark, hwg_Rgb( 90, 90, 90 ), ;
+                                               hwg_Getsyscolor( COLOR_WINDOWFRAME ) ) )
          hwg_Selectobject( hDCmem, oPen:handle )
          hwg_Rectangle( hDCmem, 0, 0, ::nWidth - 1, ::nHeight - 1 )
          oPen:Release()
@@ -483,6 +492,9 @@ METHOD Paint( hDC ) CLASS HStatic
 
             IF nBrightness > 128
                nOldColor := hwg_Settextcolor( hDCmem, hwg_Rgb( 0, 0, 0 ) )
+            ELSEIF lDark
+               /* Soft white from the dark palette, not pure white */
+               nOldColor := hwg_Settextcolor( hDCmem, hwg_DarkThemeColor( 1 ) )
             ELSE
                nOldColor := hwg_Settextcolor( hDCmem, hwg_Rgb( 255, 255, 255 ) )
             ENDIF
@@ -504,7 +516,7 @@ METHOD Paint( hDC ) CLASS HStatic
          IF ::tcolor != Nil
             nOldColor := hwg_Settextcolor( hDC, ::tcolor )
          ELSE
-            IF hwg_ShouldAppsUseDarkMode()
+            IF lDark
                nOldColor := hwg_Settextcolor( hDC, hwg_DarkThemeColor( 1 ) )
             ELSE
                nOldColor := hwg_Settextcolor( hDC, hwg_Getsyscolor( COLOR_WINDOWTEXT ) )
@@ -879,7 +891,10 @@ ENDCLASS
 METHOD New( oWndParent, nId, nStyle, nLeft, nTop, nWidth, nHeight, cCaption, ;
       oFont, bInit, bSize, bPaint, tcolor, bColor ) CLASS HGroup
 
-   nStyle := Hwg_BitOr( iif( nStyle == NIL, 0, nStyle ), BS_GROUPBOX )
+   /* WS_CLIPSIBLINGS: the group box must not paint over sibling controls
+    * (SAYs, GETs) that sit inside its rectangle and were created after it. */
+   nStyle := Hwg_BitOr( Hwg_BitOr( iif( nStyle == NIL, 0, nStyle ), BS_GROUPBOX ), ;
+                        WS_CLIPSIBLINGS )
    ::Super:New( oWndParent, nId, nStyle, nLeft, nTop, nWidth, nHeight, ;
       oFont, bInit, bSize, bPaint, , tcolor, bColor )
 
