@@ -15,7 +15,7 @@
    //    0-DT_LEFT, 1-DT_RIGHT y 2-DT_CENTER. 27.07.2002. WHT.                 //
    // 2) Ahora la variable "cargo" del metodo Hbrowse si es codeblock          //
    //    ejectuta el CB. 27.07.2002. WHT                                       //
-   // 3) Se agreg¢ el Metodo "ShowSizes". Para poder ver la "width" de cada    //
+   // 3) Se agrega el Metodo "ShowSizes". Para poder ver la "width" de cada    //
    //    columna. 27.07.2002. WHT.                                             //
    //////////////////////////////////////////////////////////////////////////////
    // Translation from spanish to english by DF7BE
@@ -38,8 +38,8 @@
 #include "hbclass.ch"
 
 #ifdef __XHARBOUR__
-#xtranslate hb_tokenGet([<x>,<n>,<c>] ) =>  __StrToken(<x>,<n>,<c>)
-#xtranslate hb_tokenPtr([<x>,<n>,<c>] ) =>  __StrTkPtr(<x>,<n>,<c>)
+   #xtranslate hb_tokenGet([<x>,<n>,<c>] ) =>  __StrToken(<x>,<n>,<c>)
+   #xtranslate hb_tokenPtr([<x>,<n>,<c>] ) =>  __StrTkPtr(<x>,<n>,<c>)
 #endif
 
 REQUEST DBGOTOP, DBGOTO, DBGOBOTTOM, DBSKIP, RECCOUNT, RECNO, EOF, BOF
@@ -179,6 +179,7 @@ CLASS HBrowse INHERIT HControl
    DATA x1, y1, x2, y2, width, height
    DATA minHeight INIT 0
    DATA lEditable INIT .T.
+   DATA lCellCursor INIT .T.                   // .T. = column cursor even when no column is editable (default clipper)
    DATA lAppable  INIT .F.
    DATA lAppMode  INIT .F.
    DATA lAutoEdit INIT .F.
@@ -204,7 +205,7 @@ CLASS HBrowse INHERIT HControl
 
    METHOD New( lType, oWndParent, nId, nStyle, nLeft, nTop, nWidth, nHeight, oFont, ;
       bInit, bSize, bPaint, bEnter, bGfocus, bLfocus, lNoVScroll, lNoBorder, ;
-      lAppend, lAutoedit, bUpdate, bKeyDown, bPosChg, lMultiSelect, bRClick )
+      lAppend, lAutoedit, bUpdate, bKeyDown, bPosChg, lMultiSelect, bRClick, lCellCursor )
    METHOD InitBrw( nType )
    METHOD Rebuild( hDC )
    METHOD Activate()
@@ -247,7 +248,7 @@ ENDCLASS
 
 METHOD New( lType, oWndParent, nId, nStyle, nLeft, nTop, nWidth, nHeight, oFont, ;
       bInit, bSize, bPaint, bEnter, bGfocus, bLfocus, lNoVScroll, ;
-      lNoBorder, lAppend, lAutoedit, bUpdate, bKeyDown, bPosChg, lMultiSelect, bRClick ) CLASS HBrowse
+      lNoBorder, lAppend, lAutoedit, bUpdate, bKeyDown, bPosChg, lMultiSelect, bRClick, lCellCursor ) CLASS HBrowse
 
    nStyle := Hwg_BitOr( iif( nStyle == Nil,0,nStyle ), WS_CHILD + WS_VISIBLE +  ;
       iif( lNoBorder = Nil .OR. !lNoBorder, WS_BORDER, 0 ) +            ;
@@ -270,6 +271,8 @@ METHOD New( lType, oWndParent, nId, nStyle, nLeft, nTop, nWidth, nHeight, oFont,
    ::bUpdate     := bUpdate
    ::bKeyDown    := bKeyDown
    ::bPosChanged := bPosChg
+   ::lCellCursor := iif( lCellCursor == Nil, .T., lCellCursor )
+
    IF lMultiSelect != Nil .AND. lMultiSelect
       ::aSelected := {}
    ENDIF
@@ -1302,7 +1305,7 @@ METHOD SetColumn( nCol ) CLASS HBrowse
 
    LOCAL nColPos, lPaint := .F.
 
-   IF ::lEditable
+   IF ::lEditable .OR. ::lCellCursor
       IF nCol != Nil .AND. nCol >= 1 .AND. nCol <= Len( ::aColumns )
          IF nCol <= ::freeze
             ::colpos := nCol
@@ -1335,8 +1338,9 @@ METHOD SetColumn( nCol ) CLASS HBrowse
 STATIC FUNCTION LINERIGHT( oBrw )
 
    LOCAL i
+   LOCAL lCell := oBrw:lEditable .OR. oBrw:lCellCursor
 
-   IF oBrw:lEditable
+   IF lCell
       IF oBrw:colpos < oBrw:nColumns
          oBrw:colpos ++
          RETURN Nil
@@ -1355,12 +1359,14 @@ STATIC FUNCTION LINERIGHT( oBrw )
 
 STATIC FUNCTION LINELEFT( oBrw )
 
-   IF oBrw:lEditable
+   LOCAL lCell := oBrw:lEditable .OR. oBrw:lCellCursor
+
+   IF lCell
       oBrw:colpos --
    ENDIF
-   IF oBrw:nLeftCol > oBrw:freeze + 1 .AND. ( !oBrw:lEditable .OR. oBrw:colpos < oBrw:freeze + 1 )
+   IF oBrw:nLeftCol > oBrw:freeze + 1 .AND. ( !lCell .OR. oBrw:colpos < oBrw:freeze + 1 )
       oBrw:nLeftCol --
-      IF ! oBrw:lEditable .OR. oBrw:colpos < oBrw:freeze + 1
+      IF ! lCell .OR. oBrw:colpos < oBrw:freeze + 1
          oBrw:colpos := oBrw:freeze + 1
       ENDIF
    ENDIF
@@ -1449,7 +1455,7 @@ METHOD DoHScroll( wParam ) CLASS HBrowse
       */
       IF lMoveThumb
 
-         fif := iif( ::lEditable, ::colpos + ::nLeftCol - 1, ::nLeftCol )
+         fif := iif( ::lEditable .OR. ::lCellCursor, ::colpos + ::nLeftCol - 1, ::nLeftCol )
          nPos := iif( fif == 1, minPos,                        ;
             iif( fif = Len( ::aColumns ), maxpos,      ;
             Int( ( maxPos - minPos + 1 ) * fif / Len( ::aColumns ) ) ) )
@@ -1720,7 +1726,7 @@ METHOD ButtonDown( lParam ) CLASS HBrowse
             Eval( ::bGoTo, Self, nrec )
          ENDIF
       ENDIF
-      IF ::lEditable
+      IF ::lEditable .OR. ::lCellCursor
 
          IF ::colpos != fif - ::nLeftCol + 1 + ::freeze
 

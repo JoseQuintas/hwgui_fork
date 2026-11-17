@@ -15,6 +15,16 @@
  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 */
 
+2026-11-17 20:06 UTC-0300  Itamar Junior  <itamarlins@gmail.com>
+   * source\winapi\hbrowse.prg: Added lCellCursor property to HBrowse class.
+                * Added DATA lCellCursor INIT .T. to the HBrowse class
+                  and a new parameter to the New() method.
+                * Allows the column cursor to be displayed and navigated
+                  using arrow keys even when no column is editable
+                  (restoring default Clipper behavior).
+                * Updated SetColumn(), ButtonDown(), LineLeft(), and
+                  LineRight() to check for `::lEditable .OR. ::lCellCursor`.
+
 2026-11-15 20:44 UTC-0300  Itamar Junior  <itamarlins@gmail.com>
    * source\winapi\menu_c.c: Fixed context menu losing owner-draw style.
                 * Added s_ReleaseMenuOD() in HWG_TRACKMENU() and HWG_DESTROYMENU()
