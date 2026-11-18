@@ -17,6 +17,37 @@ HWGUI code snapshot
 [!] Fixes (lots of bugs tickets closed)
 
 
+HWGUI 2.24 build 0 ( 18.11.2026 )
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+[+] Full native Dark Mode support for Win32 (Windows 10/11), including custom
+    rendering for Tabs, GroupBoxes, Checkboxes, HBrowse, and Popup Menus.
+[+] Owner-Draw menus added. MENUITEM command now accepts FONT, WIDTH, HEIGHT
+    and BITMAP clauses for complete visual customization.
+[+] Added 'lCellCursor' property to HBrowse class, restoring the classic Clipper
+    behavior of navigating columns with arrow keys even without editable fields.
+[+] XML Parser error reporting enhanced. Added HBXML_GETERROROFFSET(),
+    HBXML_GETERRORDESC(), and HBXML_GETERRORLINE() functions.
+[+] Initial commit for the HWGUI GTK4 port. Includes WebKitGTK 6.0 integration
+    (HWebView, HWebChart), HChart (Cairo), and HCheckList.
+[+] WebView2 integration added via 'contrib/webview2' (Edge Chromium engine).
+[+] Static linking support for librsvg (SVG) on MSYS2 CLANG64 (svg.hbc).
+[+] Animated GIF support added to OwnerButton (Windows only).
+[+] New sample: samples/xmlparseerror.prg demonstrating XML error handling.
+
+[*] HBrowse now features a thin dark custom border, theme-aware scrollbars,
+    and customizable header separator colors (sepColorHdr).
+[*] Richtext utility modernized. Added full UTF-8 support and native embedding
+    of JPEG, PNG, and GIF images via GDI+ (HWG_GDIPLUSSAVEPNG).
+[*] Bincnt utility updated to fully support Dark Mode interface.
+[*] Improved compiler compatibility (Clang, Zig, MinGW-w64 x86/x64).
+    * Resolved Zig CFG stub link errors.
+    * Fixed _WIN32_WINNT macro redefinition warnings.
+
+[!] Fixed critical container corruption in HBinC:Del() when deleting the last
+    item (addbatitem.prg).
+[!] Fixed 64-bit pointer truncation in ActiveX, RichEdit, and Dialog modules.
+[!] Fixed various memory and GDI leaks (TransparentBmp, HWG_GETICONSIZE,
+    HDC:Setmapmode, fonts, and timers).
 
 HWGUI 2.23 build 7 ( 22.12.2023 )
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
