@@ -606,7 +606,9 @@ METHOD New( oWndParent, nId, nStyle, nLeft, nTop, nWidth, nHeight, ;
       of the style field - they cannot be OR-ed together.  Clear the old
       type first, then set the one matching the presence of an image. */
    nStyle := hb_BitAnd( nStyle, hb_BitNot( BS_TYPEMASK ) )
-   IF !Empty( oImg )
+
+   /* FIX: Force owner-draw in Dark Mode so HWGUI paints it, not Windows */
+   IF !Empty( oImg ) .OR. hwg_ShouldAppsUseDarkMode()
       nStyle := hb_BitOr( nStyle, BS_OWNERDRAW )
    ELSE
       nStyle := hb_BitOr( nStyle, BS_PUSHBUTTON )
@@ -656,8 +658,8 @@ METHOD Redefine( oWndParent, nId, oFont, bInit, bSize, bPaint, bClick, ;
 
    /* For a REDEFINEd dialog, the handle already exists with whatever
       style the .rc/.res gave it.  Force ownerdraw when an image was
-      supplied; otherwise leave it as a plain push button. */
-   IF !Empty( oImg )
+      supplied OR if we are in Dark Mode. */
+   IF !Empty( oImg ) .OR. hwg_ShouldAppsUseDarkMode()
       hwg_Modifystyle( ::handle, BS_TYPEMASK, BS_OWNERDRAW )
    ELSE
       hwg_Modifystyle( ::handle, BS_TYPEMASK, BS_PUSHBUTTON )
@@ -676,7 +678,7 @@ METHOD Init() CLASS HButton
       hwg_Setwindowtext( ::handle, ::title )
    ENDIF
 
-   IF !Empty( ::oImg )
+   IF !Empty( ::oImg ) .OR. hwg_ShouldAppsUseDarkMode()
       hwg_Modifystyle( ::handle, BS_TYPEMASK, BS_OWNERDRAW )
       hwg_Redrawwindow( ::handle, RDW_ERASE + RDW_INVALIDATE + RDW_UPDATENOW )
    ENDIF
@@ -817,24 +819,23 @@ METHOD DrawFromLpDis( lParam ) CLASS HButton
          hOldFont := hwg_SelectObject( hDC, ::oFont:handle )
       ENDIF
 
-      /* 1 = TRANSPARENT for SetBkMode().  Do NOT use the symbolic
-         name: HWGUI declares TRANSPARENT as a #xcommand clause on
-         @ SAY, so #defining it as a numeric constant breaks that
-         command across the whole codebase. */
       hOldBkMode := hwg_SetBkMode( hDC, 1 )
 
+      /* Select text color based on state and dark mode */
       nTxtColor := iif( lDisabled, hwg_GetSysColor( COLOR_GRAYTEXT ), ;
                         iif( ::tColor != Nil, ::tColor, ;
-                             hwg_GetSysColor( COLOR_BTNTEXT ) ) )
+                             iif( hwg_ShouldAppsUseDarkMode(), hwg_DarkThemeColor( 1 ), hwg_GetSysColor( COLOR_BTNTEXT ) ) ) )
       hOldTextColor := hwg_SetTextColor( hDC, nTxtColor )
 
+      /* ---------- VERTICAL AND HORIZONTAL CENTERING ---------- */
+
       aRect := { nLeft + 6 + nImgW + nOffset, ;
-                 nTop  + nOffset, ;
+                 nTop + nOffset, ;
                  nRight - 6, ;
-                 nBottom }
+                 nBottom + nOffset }
 
       hwg_DrawText( hDC, ::title, aRect, ;
-         Hwg_BitOr( DT_CENTER, DT_VCENTER, DT_SINGLELINE ) )
+         Hwg_BitOr( Hwg_BitOr( DT_CENTER, DT_VCENTER ), DT_SINGLELINE ) )
 
       hwg_SetTextColor( hDC, hOldTextColor )
       hwg_SetBkMode( hDC, hOldBkMode )

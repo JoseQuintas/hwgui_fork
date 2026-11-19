@@ -15,6 +15,10 @@
  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 */
 
+2026-11-19 16:05 UTC-0300 Itamar Junior itamarlins@gmail.com
+   * source\winapi\hcontrol.prg: Added Windows Dark Mode support to Button, including
+     dark rendering, dynamic text colors and improved caption alignment.
+
 2026-11-18 09:53 UTC-0300  Itamar Junior  <itamarlins@gmail.com>
    * /hwgui/include/guilib.ch update build 2.23.8 to 2.24.0
    * /hwgui/whatsnew.txt add new features.
