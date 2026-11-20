@@ -3298,6 +3298,21 @@ LRESULT APIENTRY TabSubclassProc( HWND hWnd, UINT message, WPARAM wParam, LPARAM
             hdc = BeginPaint( hWnd, &ps );
             if( hdc )
             {
+                  /* Exclude visible child control rectangles so the tab background
+                   * paint pass does not overwrite owner-draw buttons or labels */
+                  HWND hChild = GetWindow( hWnd, GW_CHILD );
+                  while( hChild )
+                  {
+                        if( IsWindowVisible( hChild ) )
+                        {
+                              RECT rcChild;
+                              GetWindowRect( hChild, &rcChild );
+                              MapWindowPoints( HWND_DESKTOP, hWnd, ( LPPOINT ) &rcChild, 2 );
+                              ExcludeClipRect( hdc, rcChild.left, rcChild.top, rcChild.right, rcChild.bottom );
+                        }
+                        hChild = GetWindow( hChild, GW_HWNDNEXT );
+                  }
+
                   BOOL bOld = s_bTabPainting;
                   s_bTabPainting = TRUE;
                   hwg_tab_paint_to_dc( hWnd, hdc );
@@ -3321,6 +3336,20 @@ LRESULT APIENTRY TabSubclassProc( HWND hWnd, UINT message, WPARAM wParam, LPARAM
 
             if( hBg && hdcErase && GetClipBox( hdcErase, &rcClip ) != ERROR )
             {
+                  /* Exclude visible child controls from background erasure */
+                  HWND hChild = GetWindow( hWnd, GW_CHILD );
+                  while( hChild )
+                  {
+                        if( IsWindowVisible( hChild ) )
+                        {
+                              RECT rcChild;
+                              GetWindowRect( hChild, &rcChild );
+                              MapWindowPoints( HWND_DESKTOP, hWnd, ( LPPOINT ) &rcChild, 2 );
+                              ExcludeClipRect( hdcErase, rcChild.left, rcChild.top, rcChild.right, rcChild.bottom );
+                        }
+                        hChild = GetWindow( hChild, GW_HWNDNEXT );
+                  }
+
                   FillRect( hdcErase, &rcClip, hBg );
                   return 1;
             }
@@ -3341,6 +3370,17 @@ LRESULT APIENTRY TabSubclassProc( HWND hWnd, UINT message, WPARAM wParam, LPARAM
                   LRESULT lr = CallWindowProc( wpOrigTabProc, hWnd, message, wParam, lParam );
                   if( hdcPrint ) hwg_tab_draw_disabled_captions( hWnd, hdcPrint );
                   return lr;
+            }
+      }
+      else if( message == WM_DRAWITEM )
+      {
+            /* Forward owner-draw notifications (e.g. dark mode BS_OWNERDRAW buttons)
+             * to the parent window where HWGUI handles DrawFromLpDis() */
+            HWND hParent = GetParent( hWnd );
+            if( hParent )
+            {
+                  LRESULT lr = SendMessage( hParent, message, wParam, lParam );
+                  return lr ? lr : 1;
             }
       }
 

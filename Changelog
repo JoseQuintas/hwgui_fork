@@ -15,6 +15,16 @@
  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 */
 
+2026-11-19 21:08 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
+  * source/winapi/control.c
+    * TabSubclassProc(): forwarded WM_DRAWITEM to parent window so dark
+      mode buttons inside tabs render properly, and excluded visible child
+      rects in WM_PAINT/WM_ERASEBKGND to avoid overwriting controls.
+  * source/winapi/dialog.c
+    * s_ModalDlgProc() and s_DlgProc(): blocked DM_SETDEFID/DM_GETDEFID in
+      dark mode to stop DefDlgProc from resetting BS_OWNERDRAW buttons to
+      BS_DEFPUSHBUTTON, fixing focus flickering.
+
 2026-11-19 16:05 UTC-0300 Itamar Junior itamarlins@gmail.com
    * source\winapi\hcontrol.prg: Added Windows Dark Mode support to Button, including
      dark rendering, dynamic text colors and improved caption alignment.

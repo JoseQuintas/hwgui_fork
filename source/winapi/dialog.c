@@ -785,6 +785,15 @@ static INT_PTR CALLBACK s_ModalDlgProc( HWND hDlg, UINT uMsg, WPARAM wParam, LPA
       LONG_PTR res;
       PHB_ITEM pObject;
 
+      /* Prevent DefDlgProc from sending BM_SETSTYLE (BS_DEFPUSHBUTTON) to
+       * BS_OWNERDRAW buttons in Dark Mode, which overwrites BS_TYPEMASK and
+       * causes an infinite repaint/flicker loop on the focused button. */
+      if( ( uMsg == DM_SETDEFID || uMsg == DM_GETDEFID ) && hwg_should_apps_use_dark_mode() )
+      {
+            SetWindowLongPtr( hDlg, DWLP_MSGRESULT, 0 );
+            return TRUE;
+      }
+
       /* Add WM_MEASUREITEM handling for menus */
       if( uMsg == WM_MEASUREITEM )
       {
@@ -857,6 +866,15 @@ static INT_PTR CALLBACK s_DlgProc( HWND hDlg, UINT uMsg, WPARAM wParam, LPARAM l
       LONG_PTR res;
       PHB_ITEM pObject;
       BOOL fDestroying = FALSE;
+
+      /* Prevent DefDlgProc from sending BM_SETSTYLE (BS_DEFPUSHBUTTON) to
+       * BS_OWNERDRAW buttons in Dark Mode, which overwrites BS_TYPEMASK and
+       * causes an infinite repaint/flicker loop on the focused button. */
+      if( ( uMsg == DM_SETDEFID || uMsg == DM_GETDEFID ) && hwg_should_apps_use_dark_mode() )
+      {
+            SetWindowLongPtr( hDlg, DWLP_MSGRESULT, 0 );
+            return TRUE;
+      }
 
       /* Add WM_MEASUREITEM handling for menus */
       if( uMsg == WM_MEASUREITEM )
