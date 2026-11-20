@@ -60,7 +60,7 @@ METHOD New( oWndParent, nId, nStyle, nLeft, nTop, nWidth, nHeight, oFont, ;
    ::oParent := iif( oWndParent == NIL, ::oDefaultParent, oWndParent )
    ::id      := iif( nId == NIL, ::NewId(), nId )
    ::style   := Hwg_BitOr( iif( nStyle == NIL, 0, nStyle ), ;
-      WS_VISIBLE + WS_CHILD )
+      WS_VISIBLE + WS_CHILD + WS_CLIPSIBLINGS )
    ::oFont   := oFont
    ::nLeft   := iif( nLeft   == NIL, 0, nLeft )
    ::nTop    := iif( nTop    == NIL, 0, nTop )
@@ -411,10 +411,6 @@ METHOD DrawFromLpDis( lpDis ) CLASS HStatic
 
    RETURN NIL
 
-// Overridable.  Subclasses that need custom drawing (TAgendaEx,
-// charts, etc.) override this method.  The default implementation
-// paints ::title in the control rectangle, preserving the previous
-// behavior of transparent HStatics.
 METHOD Paint( hDC ) CLASS HStatic
 
    LOCAL x1 := 0, y1 := 0, x2 := ::nWidth, y2 := ::nHeight
@@ -511,6 +507,14 @@ METHOD Paint( hDC ) CLASS HStatic
       hwg_DeleteObject( hBmp )
       hwg_DeleteDC( hDCmem )
    ELSE
+      /* Inside HTab in Dark Mode, fill background with the exact tab color before
+       * drawing text so SetText() erases previous text cleanly without overlap */
+      IF lDark .AND. ::oParent != Nil .AND. ::oParent:className() $ "HTAB|HTABPAGE"
+         oBgBrush := HBrush():Add( nBgColor )
+         hwg_Fillrect( hDC, 0, 0, ::nWidth, ::nHeight, oBgBrush:handle )
+         oBgBrush:Release()
+      ENDIF
+
       /* Transparent background: draw directly to the screen to preserve GroupBox lines */
       IF !Empty( ::Title )
          IF ::tcolor != Nil
@@ -542,14 +546,14 @@ METHOD SetText( c ) CLASS HStatic
 
    ::Super:SetText( c )
 
-   IF hwg_bitand( ::extStyle, WS_EX_TRANSPARENT ) != 0
-      /* Transparent SAY: invalidate only the SAY's own rectangle. */
-      hwg_Invalidaterect( ::handle, 0, 0, 0, ::nWidth, ::nHeight )
-      hwg_Redrawwindow( ::handle, RDW_INVALIDATE + RDW_UPDATENOW + RDW_NOERASE )
-   ELSEIF hwg_bitand( ::style, SS_OWNERDRAW ) != 0
+   IF hwg_bitand( ::style, SS_OWNERDRAW ) != 0
       /* Owner-draw SAY: RDW_NOERASE is the key to killing the flicker.
        * It tells Windows not to fill the background before painting,
        * because our Paint() method already handles the double buffering. */
+      hwg_Redrawwindow( ::handle, RDW_INVALIDATE + RDW_UPDATENOW + RDW_NOERASE )
+   ELSEIF hwg_bitand( ::extStyle, WS_EX_TRANSPARENT ) != 0
+      /* Transparent SAY: invalidate only the SAY's own rectangle. */
+      hwg_Invalidaterect( ::handle, 0, 0, 0, ::nWidth, ::nHeight )
       hwg_Redrawwindow( ::handle, RDW_INVALIDATE + RDW_UPDATENOW + RDW_NOERASE )
    ENDIF
 

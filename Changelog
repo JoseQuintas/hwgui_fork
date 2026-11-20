@@ -15,6 +15,12 @@
  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 */
 
+2026-11-19 22:47 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
+  * source/winapi/hcontrol.prg
+    * HStatic:Paint() and HStatic:SetText(): filled background with tab
+      dark color for transparent SAYs inside HTab/HTabPage and checked
+      SS_OWNERDRAW first in SetText() to prevent text overlap on update.
+
 2026-11-19 21:08 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
   * source/winapi/control.c
     * TabSubclassProc(): forwarded WM_DRAWITEM to parent window so dark
