@@ -15,6 +15,25 @@
  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 */
 
+2026-11-21 12:30 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
+  * source/winapi/control.c
+    * Added hwg_MsgBoxTheme( nMode [, nBackColor, nTextColor] ) to set the
+      theme of all hwg_Msg*() boxes: 0 = auto, 1 = dark, 2 = light,
+      3 = custom colors. Returns the previous mode.
+    * hwg_apply_window_theme(): no longer calls SetWindowTheme( "", "" ) on
+      the MessageBox, which gave a classic blue title bar and grey border;
+      the frame keeps its theme and DWM sets the dark title bar (and the
+      custom colors on Windows 11).
+    * hwg_MsgBoxSubclassProc(): colors follow the selected mode and
+      WM_PAINT fills the client area, removing the light strip behind the
+      buttons.
+  * source/winapi/message.c
+    * s_msgbox_raw(): installs the CBT hook through hwg_msgbox_needs_theme();
+      hwg_msgbox_cbt_proc() keeps a valid hook handle for CallNextHookEx().
+  * samples/msgtheme.prg
+    * New sample showing hwg_MsgBoxTheme() with the auto, dark, light and
+      custom color modes, restoring the previous mode after each box.
+
 2026-11-19 22:47 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
   * source/winapi/hcontrol.prg
     * HStatic:Paint() and HStatic:SetText(): filled background with tab

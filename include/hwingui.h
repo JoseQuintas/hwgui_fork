@@ -162,6 +162,12 @@ extern BOOL hwg_theme_init_once( void );
 extern BOOL   hwg_should_apps_use_dark_mode( void );
 extern HBRUSH hwg_get_dark_brush( int nKind );
 
+/* Apply dark theme to a single arbitrary window (MessageBox #32770,
+ * native dialogs, system-created windows). Defined in control.c.
+ * Consolidates AllowDarkModeForWindow + SetWindowTheme("DarkMode_Explorer")
+ * + DwmSetWindowAttribute(IMMERSIVE_DARK_MODE). No-op in light mode. */
+extern void   hwg_apply_window_theme( HWND hWnd );
+
 HB_EXTERN_END
 
 /* Menu owner-draw (font/size/bitmap) */

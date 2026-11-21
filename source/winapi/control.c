@@ -3298,17 +3298,25 @@ LRESULT APIENTRY TabSubclassProc( HWND hWnd, UINT message, WPARAM wParam, LPARAM
             hdc = BeginPaint( hWnd, &ps );
             if( hdc )
             {
-                  /* Exclude visible child control rectangles so the tab background
-                   * paint pass does not overwrite owner-draw buttons or labels */
+                  /* Exclude visible push-button rectangles so the tab background
+                   * paint pass does not overwrite owner-draw buttons, while still
+                   * allowing transparent Statics (@ SAY) and GroupBoxes to erase old text */
                   HWND hChild = GetWindow( hWnd, GW_CHILD );
                   while( hChild )
                   {
                         if( IsWindowVisible( hChild ) )
                         {
-                              RECT rcChild;
-                              GetWindowRect( hChild, &rcChild );
-                              MapWindowPoints( HWND_DESKTOP, hWnd, ( LPPOINT ) &rcChild, 2 );
-                              ExcludeClipRect( hdc, rcChild.left, rcChild.top, rcChild.right, rcChild.bottom );
+                              TCHAR szCls[ 32 ];
+                              szCls[ 0 ] = 0;
+                              GetClassName( hChild, szCls, 31 );
+                              if( lstrcmpi( szCls, TEXT( "Button" ) ) == 0 &&
+                                    ( GetWindowLong( hChild, GWL_STYLE ) & 0x0F ) != BS_GROUPBOX )
+                              {
+                                    RECT rcChild;
+                                    GetWindowRect( hChild, &rcChild );
+                                    MapWindowPoints( HWND_DESKTOP, hWnd, ( LPPOINT ) &rcChild, 2 );
+                                    ExcludeClipRect( hdc, rcChild.left, rcChild.top, rcChild.right, rcChild.bottom );
+                              }
                         }
                         hChild = GetWindow( hChild, GW_HWNDNEXT );
                   }
@@ -3336,16 +3344,23 @@ LRESULT APIENTRY TabSubclassProc( HWND hWnd, UINT message, WPARAM wParam, LPARAM
 
             if( hBg && hdcErase && GetClipBox( hdcErase, &rcClip ) != ERROR )
             {
-                  /* Exclude visible child controls from background erasure */
+                  /* Exclude visible push-button rectangles from background erasure */
                   HWND hChild = GetWindow( hWnd, GW_CHILD );
                   while( hChild )
                   {
                         if( IsWindowVisible( hChild ) )
                         {
-                              RECT rcChild;
-                              GetWindowRect( hChild, &rcChild );
-                              MapWindowPoints( HWND_DESKTOP, hWnd, ( LPPOINT ) &rcChild, 2 );
-                              ExcludeClipRect( hdcErase, rcChild.left, rcChild.top, rcChild.right, rcChild.bottom );
+                              TCHAR szCls[ 32 ];
+                              szCls[ 0 ] = 0;
+                              GetClassName( hChild, szCls, 31 );
+                              if( lstrcmpi( szCls, TEXT( "Button" ) ) == 0 &&
+                                    ( GetWindowLong( hChild, GWL_STYLE ) & 0x0F ) != BS_GROUPBOX )
+                              {
+                                    RECT rcChild;
+                                    GetWindowRect( hChild, &rcChild );
+                                    MapWindowPoints( HWND_DESKTOP, hWnd, ( LPPOINT ) &rcChild, 2 );
+                                    ExcludeClipRect( hdcErase, rcChild.left, rcChild.top, rcChild.right, rcChild.bottom );
+                              }
                         }
                         hChild = GetWindow( hChild, GW_HWNDNEXT );
                   }
@@ -4281,6 +4296,29 @@ static void s_LoadDarkModeProcs( void )
       GetProcAddress( s_hUxTheme, MAKEINTRESOURCEA( HWG_ORD_ALLOWDARKMODEFORWINDOW ) );
 }
 
+/*=============================================================================
+ * DWM loader - dynamic, mirrors the uxtheme loader above
+ *
+ * DwmSetWindowAttribute lives in dwmapi.dll and exists since Vista. Loading
+ * it dynamically avoids #include <dwmapi.h> and an explicit -ldwmapi link
+ * flag, matching the same pattern already used for uxtheme ordinals.
+ *===========================================================================*/
+typedef HRESULT ( WINAPI * HWG_PFN_DWMSETWINDOWATTRIBUTE )( HWND, DWORD, LPCVOID, DWORD );
+
+static HMODULE                       s_hDwmApi                  = NULL;
+static HWG_PFN_DWMSETWINDOWATTRIBUTE s_pfnDwmSetWindowAttribute = NULL;
+
+static void s_LoadDwmApi( void )
+{
+      if( s_hDwmApi == NULL )
+      {
+            s_hDwmApi = LoadLibrary( TEXT( "dwmapi.dll" ) );
+            if( s_hDwmApi )
+                  s_pfnDwmSetWindowAttribute = ( HWG_PFN_DWMSETWINDOWATTRIBUTE )
+                  GetProcAddress( s_hDwmApi, "DwmSetWindowAttribute" );
+      }
+}
+
 /* C-pure helpers - safe to call from other .c files in this module. */
 /*=============================================================================
  * hwg_should_apps_use_dark_mode
@@ -4445,6 +4483,316 @@ HB_FUNC( HWG_SETDARKTITLEBAR )
       hb_retl( bResult );
 }
 
+/*=============================================================================
+ * MessageBox theme (used by every hwg_Msg* function)
+ *
+ * Modes, selected with hwg_MsgBoxTheme( nMode [, nBackColor, nTextColor] ):
+ *
+ *   0 = AUTO   follow the application: dark when Windows apps use dark mode,
+ *              native light otherwise (default, same behaviour as before)
+ *   1 = DARK   always dark, whatever Windows is set to
+ *   2 = LIGHT  always native light, whatever Windows is set to
+ *   3 = CUSTOM colours chosen by the programmer (nBackColor / nTextColor)
+ *
+ * Colours are COLORREF values (0x00BBGGRR), the same format HWGUI uses
+ * everywhere else.  If a custom colour is omitted, the previous one is kept.
+ *===========================================================================*/
+#define HWG_MSGTHEME_AUTO     0
+#define HWG_MSGTHEME_DARK     1
+#define HWG_MSGTHEME_LIGHT    2
+#define HWG_MSGTHEME_CUSTOM   3
+
+static int      s_nMsgTheme       = HWG_MSGTHEME_AUTO;
+static COLORREF s_crMsgCustomBack = RGB(  32,  32,  32 );
+static COLORREF s_crMsgCustomText = RGB( 235, 235, 235 );
+
+/* Colours in use by the MessageBox that is currently on screen. */
+static COLORREF s_crMsgBoxBack    = RGB(  32,  32,  32 );
+static COLORREF s_crMsgBoxText    = RGB( 235, 235, 235 );
+
+/* TRUE when the colour is dark (perceived luminance below 50%). */
+static BOOL s_ColorIsDark( COLORREF cr )
+{
+      return ( ( GetRValue( cr ) * 299 + GetGValue( cr ) * 587 +
+      GetBValue( cr ) * 114 ) / 1000 ) < 128;
+}
+
+/* Resolves the current mode.  Returns TRUE and fills the colours when the
+ * MessageBox must be themed; returns FALSE when the native look is wanted. */
+static BOOL s_MsgBoxGetColors( COLORREF * pcrBack, COLORREF * pcrText )
+{
+      switch( s_nMsgTheme )
+      {
+            case HWG_MSGTHEME_LIGHT:
+                  return FALSE;
+
+            case HWG_MSGTHEME_CUSTOM:
+                  *pcrBack = s_crMsgCustomBack;
+                  *pcrText = s_crMsgCustomText;
+                  return TRUE;
+
+            case HWG_MSGTHEME_DARK:
+                  *pcrBack = RGB(  32,  32,  32 );
+                  *pcrText = RGB( 235, 235, 235 );
+                  return TRUE;
+
+            default:    /* HWG_MSGTHEME_AUTO */
+                  if( !hwg_should_apps_use_dark_mode() )
+                        return FALSE;
+            *pcrBack = RGB(  32,  32,  32 );
+            *pcrText = RGB( 235, 235, 235 );
+            return TRUE;
+      }
+}
+
+/* Used by message.c to decide whether the CBT hook must be installed. */
+BOOL hwg_msgbox_needs_theme( void )
+{
+      COLORREF crBack, crText;
+      return s_MsgBoxGetColors( &crBack, &crText );
+}
+
+/*=============================================================================
+ * HWG_MSGBOXTHEME( nMode [, nBackColor, nTextColor] )
+ *
+ *   nMode      0 = auto, 1 = dark, 2 = light, 3 = custom
+ *   nBackColor background colour (used when nMode == 3)
+ *   nTextColor text colour       (used when nMode == 3)
+ *
+ * Returns the previous mode.  Affects every hwg_Msg* call made afterwards.
+ *
+ * Examples (PRG):
+ *   hwg_MsgBoxTheme( 1 )                    // always dark
+ *   hwg_MsgBoxTheme( 2 )                    // always light
+ *   hwg_MsgBoxTheme( 3, 0x402010, 0xFFFFFF )// custom: dark blue / white
+ *   hwg_MsgBoxTheme( 0 )                    // back to automatic
+ *===========================================================================*/
+HB_FUNC( HWG_MSGBOXTHEME )
+{
+      int nPrev = s_nMsgTheme;
+
+      if( HB_ISNUM( 1 ) )
+      {
+            int nMode = hb_parni( 1 );
+            if( nMode >= HWG_MSGTHEME_AUTO && nMode <= HWG_MSGTHEME_CUSTOM )
+                  s_nMsgTheme = nMode;
+      }
+      if( HB_ISNUM( 2 ) )
+            s_crMsgCustomBack = ( COLORREF ) hb_parnl( 2 );
+      if( HB_ISNUM( 3 ) )
+            s_crMsgCustomText = ( COLORREF ) hb_parnl( 3 );
+
+      hb_retni( nPrev );
+}
+
+/*=============================================================================
+ * hwg_darken_msgbox_internal - MessageBox Subclassing
+ *===========================================================================*/
+static WNDPROC s_pOldMsgBoxProc = NULL;
+static HBRUSH  s_hMsgBoxBrush   = NULL;
+
+static LRESULT CALLBACK hwg_MsgBoxSubclassProc( HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam )
+{
+      switch( uMsg )
+      {
+            case WM_CTLCOLORSTATIC:
+            case WM_CTLCOLORDLG:
+            case WM_CTLCOLORBTN:
+            {
+                  HDC hdc = (HDC)wParam;
+                  SetTextColor( hdc, s_crMsgBoxText );
+                  SetBkColor( hdc, s_crMsgBoxBack );
+                  return (LRESULT)s_hMsgBoxBrush;
+            }
+
+            case WM_ERASEBKGND:
+            {
+                  RECT rc;
+                  GetClientRect( hWnd, &rc );
+                  FillRect( (HDC)wParam, &rc, s_hMsgBoxBrush );
+                  return 1;
+            }
+
+            case WM_PAINT:
+            {
+                  /* Paint the whole client area with the MessageBox colour,
+                   * including the button bar the system would paint light. */
+                  PAINTSTRUCT ps;
+                  HDC hdc = BeginPaint( hWnd, &ps );
+                  if( hdc )
+                  {
+                        RECT rc;
+                        GetClientRect( hWnd, &rc );
+                        FillRect( hdc, &rc, s_hMsgBoxBrush );
+                  }
+                  EndPaint( hWnd, &ps );
+                  return 0;
+            }
+
+            case WM_DESTROY:
+            {
+                  if( s_pOldMsgBoxProc )
+                        SetWindowLongPtr( hWnd, GWLP_WNDPROC, (LONG_PTR)s_pOldMsgBoxProc );
+                  if( s_hMsgBoxBrush )
+                  {
+                        DeleteObject( s_hMsgBoxBrush );
+                        s_hMsgBoxBrush = NULL;
+                  }
+                  s_pOldMsgBoxProc = NULL;
+                  break;
+            }
+      }
+      return CallWindowProc( s_pOldMsgBoxProc, hWnd, uMsg, wParam, lParam );
+}
+
+/*=============================================================================
+ * s_EnumChildApplyTheme - Applies the theme to MessageBox child controls
+ * lParam = TRUE when the background is dark.
+ *===========================================================================*/
+static BOOL CALLBACK s_EnumChildApplyTheme( HWND hChild, LPARAM lParam )
+{
+      if( ( BOOL ) lParam )
+      {
+            SetWindowTheme( hChild, L"DarkMode_Explorer", NULL );
+            if( s_pfnAllowDarkModeForWindow )
+                  s_pfnAllowDarkModeForWindow( hChild, TRUE );
+      }
+      else
+            SetWindowTheme( hChild, L"Explorer", NULL );
+
+      SendMessage( hChild, WM_THEMECHANGED, 0, 0 );
+      return TRUE;
+}
+
+/*=============================================================================
+ * hwg_darken_msgbox - Themes the MessageBox (dark or custom colours)
+ *===========================================================================*/
+static void hwg_darken_msgbox( HWND hWnd )
+{
+      COLORREF crBack, crText;
+
+      if( !hWnd || s_pOldMsgBoxProc != NULL )
+            return;
+
+      if( !s_MsgBoxGetColors( &crBack, &crText ) )
+            return;
+
+      s_crMsgBoxBack = crBack;
+      s_crMsgBoxText = crText;
+
+      /* The brush follows the colours of this MessageBox */
+      if( s_hMsgBoxBrush )
+            DeleteObject( s_hMsgBoxBrush );
+      s_hMsgBoxBrush = CreateSolidBrush( crBack );
+
+      /* Apply the theme to all child controls (buttons, icons, etc.) */
+      EnumChildWindows( hWnd, s_EnumChildApplyTheme,
+                        ( LPARAM ) s_ColorIsDark( crBack ) );
+
+      /* Apply subclassing to handle background painting */
+      s_pOldMsgBoxProc = (WNDPROC)SetWindowLongPtr( hWnd, GWLP_WNDPROC, (LONG_PTR)hwg_MsgBoxSubclassProc );
+
+      /* Force a complete repaint so the new theme is applied immediately */
+      InvalidateRect( hWnd, NULL, TRUE );
+}
+
+/*=============================================================================
+ * hwg_apply_window_theme( HWND hWnd )
+ *
+ * C helper (not HB_FUNC) that applies the theme to a single arbitrary
+ * window: MessageBox dialogs, native dialogs, system-created windows.
+ *
+ *   - MessageBox (#32770): follows the mode chosen with hwg_MsgBoxTheme()
+ *     (auto / dark / light / custom colours).  Light mode leaves the native
+ *     MessageBox untouched.
+ *   - Any other window: dark theme only, when the application is in dark mode.
+ *
+ * Steps for a themed window:
+ *   1. AllowDarkModeForWindow (uxtheme ordinal 133) - per-window switch
+ *   2. SetWindowTheme                               - child controls theme
+ *   3. DwmSetWindowAttribute                        - title bar
+ *
+ * Called by:
+ *   - message.c, CBT hook          (MessageBox #32770 dialog)
+ *===========================================================================*/
+void hwg_apply_window_theme( HWND hWnd )
+{
+      BOOL     bDarkLook;
+      BOOL     bMsgBox;
+      TCHAR    szClass[16];
+      COLORREF crBack = RGB( 32, 32, 32 ), crText = RGB( 235, 235, 235 );
+
+      if( !hWnd )
+            return;
+
+      szClass[ 0 ] = 0;
+      GetClassName( hWnd, szClass, HB_SIZEOFARRAY( szClass ) );
+      bMsgBox = ( lstrcmpi( szClass, TEXT("#32770") ) == 0 );
+
+      if( bMsgBox )
+      {
+            /* Light mode (or auto in a light system): native look */
+            if( !s_MsgBoxGetColors( &crBack, &crText ) )
+                  return;
+            bDarkLook = s_ColorIsDark( crBack );
+      }
+      else
+      {
+            if( !hwg_should_apps_use_dark_mode() )
+                  return;
+            bDarkLook = TRUE;
+      }
+
+      s_LoadDarkModeProcs();
+
+      if( s_pfnAllowDarkModeForWindow )
+            s_pfnAllowDarkModeForWindow( hWnd, bDarkLook );
+
+      if( bMsgBox )
+      {
+            /* Keep the visual theme on the window frame (title bar and
+             * border).  Only the client area and the children are changed. */
+            hwg_darken_msgbox( hWnd );
+      }
+      else
+      {
+            SetWindowTheme( hWnd, L"DarkMode_Explorer", NULL );
+      }
+
+      SendMessage( hWnd, WM_THEMECHANGED, 0, 0 );
+
+      #ifndef HWG_DWMWA_BORDER_COLOR
+      #define HWG_DWMWA_USE_IMMERSIVE_DARK_MODE_OLD 19   /* Windows 10 1809..1903 */
+      #define HWG_DWMWA_USE_IMMERSIVE_DARK_MODE     20   /* Windows 10 20H1+ */
+      #define HWG_DWMWA_BORDER_COLOR                34   /* Windows 11 only */
+      #define HWG_DWMWA_CAPTION_COLOR               35
+      #define HWG_DWMWA_TEXT_COLOR                  36
+      #endif
+      s_LoadDwmApi();
+      if( s_pfnDwmSetWindowAttribute )
+      {
+            BOOL bValue = bDarkLook;
+
+            /* Dark/light title bar: attribute 20, falling back to 19 */
+            if( FAILED( s_pfnDwmSetWindowAttribute( hWnd, HWG_DWMWA_USE_IMMERSIVE_DARK_MODE,
+                  &bValue, sizeof( bValue ) ) ) )
+                  s_pfnDwmSetWindowAttribute( hWnd, HWG_DWMWA_USE_IMMERSIVE_DARK_MODE_OLD,
+                                              &bValue, sizeof( bValue ) );
+
+                  /* Windows 11: paint title bar and border with the MessageBox
+                   * colours.  Older systems return an error, which is ignored. */
+                  if( bMsgBox )
+                  {
+                        s_pfnDwmSetWindowAttribute( hWnd, HWG_DWMWA_CAPTION_COLOR, &crBack, sizeof( crBack ) );
+                        s_pfnDwmSetWindowAttribute( hWnd, HWG_DWMWA_TEXT_COLOR,    &crText, sizeof( crText ) );
+                        s_pfnDwmSetWindowAttribute( hWnd, HWG_DWMWA_BORDER_COLOR,  &crBack, sizeof( crBack ) );
+                  }
+      }
+
+      /* Make the frame pick up the new attributes */
+      SetWindowPos( hWnd, NULL, 0, 0, 0, 0,
+                    SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED );
+}
 
 #ifndef DT_HIDEPREFIX
 #define DT_HIDEPREFIX  0x00100000

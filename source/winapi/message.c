@@ -12,19 +12,107 @@
 #include <commctrl.h>
 #include <richedit.h>
 
-static int s_msgbox( UINT uType )
+/* Defined in control.c.  Returns TRUE when the next MessageBox must be
+ * themed (dark mode, or a custom colour scheme chosen by the programmer
+ * through hwg_MsgBoxTheme()). */
+extern BOOL hwg_msgbox_needs_theme( void );
+
+/* Defined in control.c. */
+extern void hwg_apply_window_theme( HWND hWnd );
+
+/*=============================================================================
+ * CBT hook - apply the theme to MessageBox
+ *
+ * MessageBox() creates an internal dialog of class "#32770" and does not
+ * return its HWND before showing it. The WH_CBT hook on HCBT_ACTIVATE
+ * intercepts the exact moment the dialog is about to be activated; there
+ * we apply the theme and remove the hook (it serves only one MessageBox).
+ *
+ * The theme itself is applied by hwg_apply_window_theme() (defined in
+ * control.c), which decides the colours from the mode selected with
+ * hwg_MsgBoxTheme(): auto (follow the application), dark, light or custom.
+ *===========================================================================*/
+static HHOOK s_hMsgBoxHook = NULL;
+
+static LRESULT CALLBACK hwg_msgbox_cbt_proc( int nCode, WPARAM wParam,
+                                             LPARAM lParam )
 {
-      void *hText, *hTitle;
+      HHOOK hHook = s_hMsgBoxHook;   /* keep a copy: it is cleared below */
+
+      if( nCode == HCBT_ACTIVATE )
+      {
+            HWND  hWnd = ( HWND ) wParam;
+            TCHAR szClass[ 16 ];
+
+            if( GetClassName( hWnd, szClass, HB_SIZEOFARRAY( szClass ) ) &&
+                  lstrcmpi( szClass, TEXT( "#32770" ) ) == 0 )
+                  hwg_apply_window_theme( hWnd );
+
+            if( s_hMsgBoxHook )
+            {
+                  UnhookWindowsHookEx( s_hMsgBoxHook );
+                  s_hMsgBoxHook = NULL;
+            }
+      }
+
+      return CallNextHookEx( hHook, nCode, wParam, lParam );
+}
+
+/*=============================================================================
+ * s_msgbox_raw - MessageBox with theme (raw parameters)
+ *
+ * Used by s_msgbox() and by HWG_MSGTEMP(), which already have the strings.
+ *===========================================================================*/
+static int s_msgbox_raw( LPCTSTR msg, LPCTSTR title, UINT uType )
+{
       int iResult;
 
-      iResult = MessageBox( GetActiveWindow(  ),
-                            HB_PARSTR( 1, &hText, NULL ),
-                            HB_PARSTRDEF( 2, &hTitle, NULL ), uType );
+      /* hwg_msgbox_needs_theme() is cheap (cached dark-mode read plus a
+       * few static variables).  In light mode the native MessageBox is
+       * used untouched. */
+      if( hwg_msgbox_needs_theme() && s_hMsgBoxHook == NULL )
+      {
+            s_hMsgBoxHook = SetWindowsHookEx(
+                  WH_CBT,
+                  ( HOOKPROC ) hwg_msgbox_cbt_proc,
+                                             NULL,
+                                             GetCurrentThreadId() );
+      }
+
+      iResult = MessageBox( GetActiveWindow(  ), msg, title, uType );
+
+      /* Safety net: if the hook was not triggered (MessageBox cancelled
+       * before HCBT_ACTIVATE), remove it so it does not leak. */
+      if( s_hMsgBoxHook )
+      {
+            UnhookWindowsHookEx( s_hMsgBoxHook );
+            s_hMsgBoxHook = NULL;
+      }
+
+      return iResult;
+}
+
+/*=============================================================================
+ * s_msgbox - extracts msg/title from Harbour params (1 and 2) and delegates
+ *===========================================================================*/
+static int s_msgbox( UINT uType )
+{
+      void   *hText, *hTitle;
+      int     iResult;
+      LPCTSTR msg   = HB_PARSTR( 1, &hText, NULL );
+      LPCTSTR title = HB_PARSTRDEF( 2, &hTitle, NULL );
+
+      iResult = s_msgbox_raw( msg, title, uType );
+
       hb_strfree( hText );
       hb_strfree( hTitle );
 
       return iResult;
 }
+
+/*=============================================================================
+ * PRG functions - unchanged from the original
+ *===========================================================================*/
 
 HB_FUNC( HWG_MSGINFO )
 {
@@ -64,7 +152,7 @@ HB_FUNC( HWG_MSGEXCLAMATION )
 
 HB_FUNC( HWG_MSGRETRYCANCEL )
 {
-      hb_retni( s_msgbox( MB_RETRYCANCEL | MB_ICONQUESTION | MB_ICONQUESTION ) );
+      hb_retni( s_msgbox( MB_RETRYCANCEL | MB_ICONQUESTION ) );
 }
 
 HB_FUNC( HWG_MSGBEEP )
@@ -74,24 +162,9 @@ HB_FUNC( HWG_MSGBEEP )
 }
 
 /*
- * Function hwg_MsgTemp()
- * (Not for HWGUI applications, only for debugging)
- *
- * This function displays some compiler constants
- * in a Messagebox "DialogBaseUnits".
- *
- * Table: Constants and header file with declaration (MinGW), default value and remarks:
- *
- *  CP_ACP                   winnls.h     0
- *  WS_OVERLAPPEDWINDOW      winuser.h    0xcf0000
- *  NM_FIRST                 commctrl.h   0
- *
- *  The function MultiByteToWideChar(UINT,DWORD,LPCSTR,int,LPWSTR,int)
- *  converts LPCSTR to LPWSTR strings.
- *
- *
+ * HWG_MSGTEMP - debugging. Goes through s_msgbox_raw(), so it also
+ * inherits the theme (cheap and consistent).
  */
-
 HB_FUNC( HWG_MSGTEMP )
 {
       char cres[60];
@@ -114,9 +187,9 @@ HB_FUNC( HWG_MSGTEMP )
             #else
             msg = cres;
             #endif
-            hb_retni( MessageBox( GetActiveWindow(  ), msg,
-                                  TEXT( "DialogBaseUnits" ),
-                                  MB_OKCANCEL | MB_ICONQUESTION ) );
+            hb_retni( s_msgbox_raw( msg,
+                                    TEXT( "DialogBaseUnits" ),
+                                    MB_OKCANCEL | MB_ICONQUESTION ) );
       }
 }
 
