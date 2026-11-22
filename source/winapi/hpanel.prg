@@ -939,7 +939,6 @@ STATIC FUNCTION fPaintBtn( oBtn )
 FUNCTION HPanelAutoTick()
 
    LOCAL nNow
-   hwg_MsgInfo( "tick" )   // TEMPORÁRIO
 
    IF oAutoPanel == Nil
       RETURN Nil
