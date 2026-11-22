@@ -20,6 +20,19 @@
 #define CLR_GRAY2    0x909090
 #define CLR_GRAY3    0xD0D0D0
 
+#ifndef __GTK__
+   /* MonthCalendar colour indexes (Windows only, used by MCM_SETCOLOR) */
+   #ifndef MCM_SETCOLOR
+      #define MCM_SETCOLOR       0x100A
+   #endif
+   #define HDC_MCSC_BACKGROUND   0
+   #define HDC_MCSC_TEXT         1
+   #define HDC_MCSC_TITLEBK      2
+   #define HDC_MCSC_TITLETEXT    3
+   #define HDC_MCSC_MONTHBK      4
+   #define HDC_MCSC_TRAILINGTEXT 5
+#endif
+
 CLASS HDrawnCombo INHERIT HDrawn
 
    DATA  aItems
@@ -307,7 +320,7 @@ METHOD New( oWndParent, nLeft, nTop, nWidth, nHeight, tcolor, bcolor, aStyles, ;
    }
 
    ::Super:New( oWndParent, nLeft, nTop, nWidth, nHeight, ;
-      Iif(tcolor==Nil,CLR_BLACK,tcolor), Iif(bcolor==Nil,CLR_WHITE,bColor), aStyles,, oFont, bPaint,, bChgState )
+      Iif(tcolor==Nil,hdc_DefTColor(),tcolor), Iif(bcolor==Nil,hdc_DefBColor(),bColor), aStyles,, oFont, bPaint,, bChgState )
 
    IF nLower != Nil
       ::nLower := nLower
@@ -438,14 +451,15 @@ CLASS HDateSelect INHERIT HBoard
                dValue, bSetGet, bLostFocus, bSize, bPaint, bChange  )
    METHOD bChange ( b ) SETGET
    METHOD Value ( xValue ) SETGET
+   METHOD Refresh()
 
 ENDCLASS
 
 METHOD New( oWndParent, nId, nLeft, nTop, nWidth, nHeight, color, bcolor, oFont, ;
                dValue, bSetGet, bLostFocus, bSize, bPaint, bChange ) CLASS HDateSelect
 
-   color := Iif( color == Nil, CLR_BLACK, color )
-   bColor := Iif( bColor == Nil, CLR_WHITE, bColor )
+   color := Iif( color == Nil, hdc_DefTColor(), color )
+   bColor := Iif( bColor == Nil, hdc_DefBColor(), bColor )
    ::Super:New( oWndParent, nId, nLeft, nTop, nWidth, nHeight, oFont,, ;
               bSize, bPaint,, color, bcolor, .T. )
 
@@ -470,6 +484,28 @@ METHOD bChange ( b ) CLASS HDateSelect
 METHOD Value( xValue ) CLASS HDateSelect
 
    RETURN ::aDrawn[1]:Value( xValue )
+
+/*
+ * Refresh()
+ *
+ * The bSetGet block is stored in the inner HDrawnEdit (see New()), not in
+ * the HDateSelect itself, so the inherited Refresh() found no bSetGet and
+ * only redrew the old value.  Here the variable is read again through the
+ * block and loaded into the control.  Pure Harbour code: the same for
+ * Windows, GTK2 and GTK4.
+ */
+METHOD Refresh() CLASS HDateSelect
+
+   LOCAL bSetGet
+
+   IF !Empty( ::aDrawn ) .AND. !Empty( ::aDrawn[1]:oEdit )
+      bSetGet := ::aDrawn[1]:oEdit:bSetGet
+      IF bSetGet != Nil
+         ::aDrawn[1]:Value( Eval( bSetGet ) )
+      ENDIF
+   ENDIF
+
+   RETURN ::Super:Refresh()
 
 CLASS HDrawnDate INHERIT HDrawn
 
@@ -502,6 +538,9 @@ METHOD New( oWndParent, nLeft, nTop, nWidth, nHeight, tcolor, bcolor, aStyles, ;
 
    ::xValue := Iif( Empty( dValue ), Date(), dValue )
    ::bChange := bChange
+   IF ::tcolor != Nil
+      ::arrowColor := ::tcolor     // arrow readable on dark backgrounds
+   ENDIF
 
    ::oEdit := HDrawnEdit():New( Self, ::nLeft, ::nTop, ::nWidth-::nHeight+1, ::nHeight, ::tcolor, ::bColor, ;
       ::oFont, ::xValue )
@@ -548,9 +587,9 @@ METHOD Value( xValue ) CLASS HDrawnDate
 
 METHOD ListShow() CLASS HDrawnDate
 
-   LOCAL oBoa, oMC, arr, nw, nh, nl := 0, nt, oFont
+   LOCAL oBoa, oMC, nw, nh, nl := 0, nt, oFont
 #ifdef __GTK__
-   LOCAL hDC, od
+   LOCAL hDC, od, arr
 #endif
    LOCAL bChange := {||
       LOCAL dValue
@@ -612,12 +651,11 @@ METHOD ListShow() CLASS HDrawnDate
 #ifdef __GTK__
    ACTIVATE DIALOG ::oList
 #else
+   /* Windows only (GTK themes the calendar by itself): theme and size the
+    * calendar in the dialog init block, which runs before the dialog is
+    * shown, so it never appears light first and is never cut. */
+   ::oList:bInit := {|| hdc_InitMonthCal( oMC, ::oList ) }
    ACTIVATE DIALOG ::oList NOMODAL
-   arr := hwg_getMonthCalendarSize( oMC:handle )
-   ::oList:nWidth := arr[1]
-   ::oList:nHeight := arr[2]
-   hwg_MoveWindow( ::oList:handle,,, arr[1], arr[2] )
-   oMC:Move( ,, arr[1], arr[2] )
 #endif
    RETURN Nil
 
@@ -662,3 +700,73 @@ METHOD onButtonUp( xPos, yPos ) CLASS HDrawnDate
       ::Refresh()
    ENDIF
    RETURN Nil
+
+#ifndef __GTK__
+/*
+ * hdc_InitMonthCal( oMC, oDlg )
+ *
+ * Runs from the dialog init block.  The dark colours are applied FIRST and
+ * the size is asked AFTERWARDS: removing the visual style changes the size
+ * the calendar needs, and measuring before it cut the "Hoje" line.
+ */
+STATIC FUNCTION hdc_InitMonthCal( oMC, oDlg )
+
+   LOCAL arr
+
+   IF Empty( oMC ) .OR. Empty( oMC:handle )
+      RETURN Nil
+   ENDIF
+
+   hdc_DarkenMonthCal( oMC:handle )
+
+   arr := hwg_getMonthCalendarSize( oMC:handle )
+   oDlg:nWidth := arr[1]
+   oDlg:nHeight := arr[2]
+   hwg_MoveWindow( oDlg:handle,,, arr[1], arr[2] )
+   oMC:Move( ,, arr[1], arr[2] )
+
+   RETURN Nil
+
+/*
+ * hdc_DarkenMonthCal( hMC )
+ *
+ * Windows only.  A MonthCalendar with a visual style ignores MCM_SETCOLOR,
+ * so in dark mode the style is removed first and the colours are set
+ * afterwards.  Does nothing when Windows is in light mode.
+ */
+STATIC FUNCTION hdc_DarkenMonthCal( hMC )
+
+   LOCAL nBack, nText
+
+   IF Empty( hMC ) .OR. !hwg_ShouldAppsUseDarkMode()
+      RETURN Nil
+   ENDIF
+
+   nBack := hwg_DarkThemeColor( 0 )
+   nText := hwg_DarkThemeColor( 1 )
+
+   hwg_SetWindowTheme( hMC, " ", " " )
+
+   hwg_Sendmessage( hMC, MCM_SETCOLOR, HDC_MCSC_BACKGROUND,   nBack )
+   hwg_Sendmessage( hMC, MCM_SETCOLOR, HDC_MCSC_MONTHBK,      nBack )
+   hwg_Sendmessage( hMC, MCM_SETCOLOR, HDC_MCSC_TEXT,         nText )
+   hwg_Sendmessage( hMC, MCM_SETCOLOR, HDC_MCSC_TITLEBK,      0x404040 )
+   hwg_Sendmessage( hMC, MCM_SETCOLOR, HDC_MCSC_TITLETEXT,    nText )
+   hwg_Sendmessage( hMC, MCM_SETCOLOR, HDC_MCSC_TRAILINGTEXT, 0x808080 )
+
+   hwg_Invalidaterect( hMC, 1 )
+
+   RETURN Nil
+#endif
+
+/*
+ * Default colours of the drawn date/updown controls: black on white in
+ * light mode, light grey on dark grey when the system uses dark mode.
+ * Colours given by the program are never changed.  Same code for Windows
+ * and GTK (hwg_ShouldAppsUseDarkMode() exists in both).
+ */
+STATIC FUNCTION hdc_DefTColor()
+   RETURN Iif( hwg_ShouldAppsUseDarkMode(), 0xEBEBEB, CLR_BLACK )
+
+STATIC FUNCTION hdc_DefBColor()
+   RETURN Iif( hwg_ShouldAppsUseDarkMode(), 0x302D2D, CLR_WHITE )

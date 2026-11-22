@@ -15,6 +15,18 @@
  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 */
 
+026-11-22 18:46 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
+  * source/cross/hdrawncomb.prg
+    * HDateSelect:Refresh(): re-reads the variable through the bSetGet kept
+      in the inner HDrawnEdit, so Refresh() updates the displayed date.
+    * HDrawnDate:ListShow(): the Windows MonthCalendar is themed and sized
+      in the dialog init block (before the dialog is shown), so it opens
+      dark, without a light flash, and the "Today" line is not cut.
+    * HDateSelect:New(), HDrawnUpDown:New(): default colors follow the
+      system theme (light grey on dark grey in dark mode) when the program
+      does not pass colors.
+    * HDrawnDate:New(): arrowColor follows the text color.
+
 2026-11-22 11:09 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
   * source/winapi/control.c
     * HWG_REGPANEL: class background brush is the dark brush in dark mode,
