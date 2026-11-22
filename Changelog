@@ -15,6 +15,21 @@
  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 */
 
+2026-11-22 11:09 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
+  * source/winapi/control.c
+    * HWG_REGPANEL: class background brush is the dark brush in dark mode,
+      so panels no longer flash the light 3D face color before painting.
+    * hwg_apply_window_theme(): braces on the DWM dark title bar fallback,
+      fixing the -Wmisleading-indentation warning.
+  * source/winapi/hpanel.prg
+    * HPanel:onEvent(): WM_ERASEBKGND returns 1 when the panel has an
+      HStyle, avoiding the white erase before the style is painted when
+      the panel is collapsed/expanded.
+    * HPanelAutoTick(): removed the temporary hwg_MsgInfo( "tick" ).
+  * source/winapi/hownbtn.prg
+    * HOwnButton:Paint(): double buffered (memory DC + single BitBlt),
+      so frame, icon and text no longer appear in steps on slow machines.
+
 2026-11-21 12:30 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
   * source/winapi/control.c
     * Added hwg_MsgBoxTheme( nMode [, nBackColor, nTextColor] ) to set the

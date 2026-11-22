@@ -10,6 +10,9 @@
 
 #define GIF_TIMER_ID 33999
 
+/* BitBlt raster operation: copy source to destination */
+#define HWG_SRCCOPY  13369376
+
 CLASS HOwnButton INHERIT HControl
 
    CLASS VAR cPath SHARED
@@ -279,18 +282,37 @@ METHOD Redefine( oWndParent, nId, bInit, bSize, bPaint, bClick, lflat, ;
 
    RETURN Self
 
+/*
+ * Paint()
+ *
+ * Double buffered: everything (background, frame, bitmap, text) is drawn
+ * into a memory bitmap and copied to the screen with a single BitBlt.
+ * Drawing directly on the window DC showed each step on slow machines
+ * (light frame first, then the dark fill, then the icon and the text).
+ * WM_ERASEBKGND already returns 1, so no erase happens before this.
+ */
 METHOD Paint() CLASS HOwnButton
 
-   LOCAL pps, hDC, aCoors, n
+   LOCAL pps, hDCwin, hDC, hBmp, hOldBmp, aCoors, n, hBack
 
    pps := hwg_Definepaintstru()
-   hDC := hwg_Beginpaint( ::handle, pps )
+   hDCwin := hwg_Beginpaint( ::handle, pps )
    aCoors := hwg_Getclientrect( ::handle )
 
    IF ::nWidth!= aCoors[3].OR. ::nHeight!= aCoors[4]
       ::nWidth := aCoors[3]
       ::nHeight := aCoors[4]
    ENDIF
+
+   /* Memory DC with a bitmap of the size of the button */
+   hDC := hwg_Createcompatibledc( hDCwin )
+   hBmp := hwg_Createcompatiblebitmap( hDCwin, aCoors[3], aCoors[4] )
+   hOldBmp := hwg_Selectobject( hDC, hBmp )
+
+   /* Base fill: the button's own brush, or the brush of the nearest
+    * parent that has one (dark brush / 3D face as a last resort). */
+   hBack := Iif( ! Empty( ::brush ), ::brush:handle, hwg_GetEffectiveBrush( ::handle ) )
+   hwg_Fillrect( hDC, 0, 0, aCoors[3], aCoors[4], hBack )
 
    IF!Empty( ::aStyle )
       n := Len( ::aStyle )
@@ -320,6 +342,14 @@ METHOD Paint() CLASS HOwnButton
    ENDIF
 
    ::DrawItems( hDC )
+
+   /* One single copy to the screen */
+   hwg_Bitblt( hDCwin, 0, 0, aCoors[3], aCoors[4], hDC, 0, 0, HWG_SRCCOPY )
+
+   hwg_Selectobject( hDC, hOldBmp )
+   hwg_Deleteobject( hBmp )
+   hwg_Deletedc( hDC )
+
    hwg_Endpaint( ::handle, pps )
 
    RETURN Nil

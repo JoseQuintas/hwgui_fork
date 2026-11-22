@@ -128,6 +128,11 @@ METHOD onEvent( msg, wParam, lParam ) CLASS HPanel
             hwg_Fillrect( wParam, 0, 0, ::nWidth, ::nHeight, ::brush:handle )
          ENDIF
          RETURN 1
+      ELSEIF ::oStyle != Nil
+         /* The style repaints the whole panel in Paint(), so skip the
+          * default erase (class brush = light 3D face), which flashes
+          * white before the dark style is drawn. */
+         RETURN 1
       ENDIF
    ELSEIF msg == WM_SIZE
       IF ::oEmbedded != Nil

@@ -2012,7 +2012,9 @@ HB_FUNC( HWG_REGPANEL )
       wndclass.hInstance = GetModuleHandle( NULL );
       wndclass.hIcon = NULL;
       wndclass.hCursor = LoadCursor( NULL, IDC_ARROW );
-      wndclass.hbrBackground = ( HBRUSH ) ( COLOR_3DFACE + 1 );
+      wndclass.hbrBackground = hwg_should_apps_use_dark_mode()
+      ? hwg_get_dark_brush( 0 )
+      : ( HBRUSH ) ( COLOR_3DFACE + 1 );
       wndclass.lpszMenuName = NULL;
       wndclass.lpszClassName = TEXT( "PANEL" );
 
@@ -4776,9 +4778,10 @@ void hwg_apply_window_theme( HWND hWnd )
             /* Dark/light title bar: attribute 20, falling back to 19 */
             if( FAILED( s_pfnDwmSetWindowAttribute( hWnd, HWG_DWMWA_USE_IMMERSIVE_DARK_MODE,
                   &bValue, sizeof( bValue ) ) ) )
+                  {
                   s_pfnDwmSetWindowAttribute( hWnd, HWG_DWMWA_USE_IMMERSIVE_DARK_MODE_OLD,
                                               &bValue, sizeof( bValue ) );
-
+                  }
                   /* Windows 11: paint title bar and border with the MessageBox
                    * colours.  Older systems return an error, which is ignored. */
                   if( bMsgBox )
