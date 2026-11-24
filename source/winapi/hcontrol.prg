@@ -1019,9 +1019,10 @@ CLASS HBoard INHERIT HControl
    DATA oInFocus
    DATA aDrawn      INIT {}
    DATA aSize
+   DATA lTabStop    INIT .F.        // TABSTOP
 
    METHOD New( oWndParent, nId, nLeft, nTop, nWidth, nHeight, ;
-      oFont, bInit, bSize, bPaint, cTooltip, tcolor, bColor )
+      oFont, bInit, bSize, bPaint, cTooltip, tcolor, bColor, lTabStop )
 
    METHOD Activate()
    METHOD onEvent( msg, wParam, lParam )
@@ -1033,10 +1034,14 @@ CLASS HBoard INHERIT HControl
 ENDCLASS
 
 METHOD New( oWndParent, nId, nLeft, nTop, nWidth, nHeight, ;
-      oFont, bInit, bSize, bPaint, cTooltip, tcolor, bColor ) CLASS HBoard
+      oFont, bInit, bSize, bPaint, cTooltip, tcolor, bColor, lTabStop ) CLASS HBoard
 
-   ::Super:New( oWndParent, nId, SS_OWNERDRAW, nLeft, nTop, nWidth, nHeight, oFont, bInit, ;
+   lTabStop := ( ValType( lTabStop ) == "L" .AND. lTabStop )     // TABSTOP
+
+   ::Super:New( oWndParent, nId, SS_OWNERDRAW + Iif( lTabStop, WS_TABSTOP, 0 ), ;
+      nLeft, nTop, nWidth, nHeight, oFont, bInit, ;
       bSize, bPaint, cTooltip, tcolor, bColor )
+   ::lTabStop := lTabStop                                        // TABSTOP
    ::aSize := { ::nWidth, ::nHeight }
 
    HDrawn():oDefParent := Self
@@ -1136,6 +1141,12 @@ METHOD onEvent( msg, wParam, lParam )  CLASS HBoard
       ENDIF
 
    ELSEIF msg == WM_GETDLGCODE
+#ifndef __GTK__
+      /* TABSTOP: let the dialog handle the Tab key of this board */
+      IF ::lTabStop
+         RETURN hwg_ButtonGetDlgCode( lParam )
+      ENDIF
+#endif
       RETURN DLGC_WANTALLKEYS
 
    ELSEIF msg == WM_KEYDOWN .OR. msg == WM_CHAR
@@ -1148,7 +1159,6 @@ METHOD onEvent( msg, wParam, lParam )  CLASS HBoard
          ::oInFocus:onKillFocus()
          ::oInFocus := Nil
       ENDIF
-
    ELSEIF msg == WM_SIZE
 
       FOR EACH o IN ::aDrawn
@@ -1241,3 +1251,4 @@ METHOD End() CLASS HBoard
    NEXT
 
    RETURN Nil
+

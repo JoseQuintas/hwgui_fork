@@ -15,6 +15,20 @@
  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 */
 
+2026-11-24 19:58 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
+  * source/cross/hdrawncomb.prg
+    * HDateSelect:onEvent(): WM_SETFOCUS passes the focus to the inner
+      edit; Tab / Shift+Tab / Enter move to the next control through
+      hwg_GetSkip() (wParam arrives as a pointer: compared with
+      hwg_Isptreq()).
+  * source/cross/common.prg
+    * __hwg_AddGetsRecursive(): boards created with lTabStop (HDateSelect)
+      are registered in the dialog GetList, so Tab/Enter navigation can
+      reach them.
+  * source/winapi/hcontrol.prg
+    * HBoard:New(): new lTabStop parameter (WS_TABSTOP); WM_GETDLGCODE
+      lets the dialog handle Tab for boards with lTabStop.
+
 026-11-22 18:46 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
   * source/cross/hdrawncomb.prg
     * HDateSelect:Refresh(): re-reads the variable through the bSetGet kept
@@ -77,7 +91,7 @@
       dark mode to stop DefDlgProc from resetting BS_OWNERDRAW buttons to
       BS_DEFPUSHBUTTON, fixing focus flickering.
 
-2026-11-19 16:05 UTC-0300 Itamar Junior itamarlins@gmail.com
+2026-11-19 16:05 UTC-0300 Itamar Junior itamarlins/at/gmail.com
    * source\winapi\hcontrol.prg: Added Windows Dark Mode support to Button, including
      dark rendering, dynamic text colors and improved caption alignment.
 
@@ -85,7 +99,7 @@
    * /hwgui/include/guilib.ch update build 2.23.8 to 2.24.0
    * /hwgui/whatsnew.txt add new features.
 
-2026-11-17 20:06 UTC-0300  Itamar Junior  <itamarlins@gmail.com>
+2026-11-17 20:06 UTC-0300  Itamar Junior  <itamarlins/at/gmail.com>
    * source\winapi\hbrowse.prg: Added lCellCursor property to HBrowse class.
                 * Added DATA lCellCursor INIT .T. to the HBrowse class
                   and a new parameter to the New() method.
@@ -95,7 +109,7 @@
                 * Updated SetColumn(), ButtonDown(), LineLeft(), and
                   LineRight() to check for `::lEditable .OR. ::lCellCursor`.
 
-2026-11-15 20:44 UTC-0300  Itamar Junior  <itamarlins@gmail.com>
+2026-11-15 20:44 UTC-0300  Itamar Junior  <itamarlins/at/gmail.com>
    * source\winapi\menu_c.c: Fixed context menu losing owner-draw style.
                 * Added s_ReleaseMenuOD() in HWG_TRACKMENU() and HWG_DESTROYMENU()
                   to clear the 512-item array, preventing style loss on frequent use.
@@ -151,7 +165,7 @@
       of wParam (submenu detection and checkmark state were failing).
     + Added bSubMenu flag to HWG_MENU_ITEM_OD; menu bar items get no arrow.
 
-2026-11-14 15:42 UTC-0300  Itamar Junior  <itamarlins@gmail.com>
+2026-11-14 15:42 UTC-0300  Itamar Junior  <itamarlins/at/gmail.com>
    * utils\bincnt\addbatitem.prg: Fixed critical container corruption on delete.
                 * HBinC:Del() was only blanking the object's name in memory
                   instead of removing it from the internal array.
@@ -172,7 +186,7 @@
       The stub is the "no Control Flow Guard" dispatcher (jmp *%rax).
       MSYS2 clang and gcc builds are not affected.
 
-2026-11-12 21:45 UTC-0300  Itamar Junior  <itamarlins@gmail.com>
+2026-11-12 21:45 UTC-0300  Itamar Junior  <itamarlins/at/gmail.com>
    * contrib\activex\htmlfunc.c, contrib\qhtm\hwg_qhtm.c,
      source\common\editor\hcedit_w.c, source\winapi\registry.c:
                 * Replaced _WIN32_WINNT 0x0400/0x400 with #ifndef guard
@@ -180,7 +194,7 @@
                   -Wmacro-redefined warning from Clang/Zig when the
                   command line already defines -D_WIN32_WINNT=0x0A00.
 
-2026-11-12 17:03 UTC-0300  Itamar Junior  <itamarlins@gmail.com>
+2026-11-12 17:03 UTC-0300  Itamar Junior  <itamarlins/at/gmail.com>
    * source/winapi/window.c: Fixed owner-draw menu message routing.
                 * Intercepted WM_MEASUREITEM and WM_DRAWITEM in s_MainWndProc,
                   s_FrameWndProc, and s_MDIChildWndProc.
@@ -201,10 +215,10 @@
                   as Windows stops drawing it automatically when the item is
                   converted to MFT_OWNERDRAW.
 
-2026-11-12 10:41 UTC-0300  Itamar Junior  <itamarlins@gmail.com>
+2026-11-12 10:41 UTC-0300  Itamar Junior  <itamarlins/at/gmail.com>
    * samples\xmlparseerror.prg: small fix.
 
-2026-11-12 09:49 UTC-0300  Itamar Junior  <itamarlins@gmail.com>
+2026-11-12 09:49 UTC-0300  Itamar Junior  <itamarlins/at/gmail.com>
    * source\common\xml\xmlparse.c: Completed unfinished error-offset feature.
                 * Fixed -Wunused-but-set-variable warning by making ulOffset
                   functional and exposing it to Harbour.

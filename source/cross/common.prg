@@ -668,8 +668,11 @@ STATIC PROCEDURE __hwg_AddGetsRecursive( oNode, oDlg )
       RETURN
    ENDIF
 
-   // If this node is a GET-like control (has bSetGet), register it
-   IF __ObjHasMsg( oNode, "BSETGET" ) .AND. oNode:bSetGet != Nil
+   // If this node is a GET-like control (has bSetGet), register it.
+   // Boards created with lTabStop (HDateSelect) also take part, so Tab and
+   // Enter can reach them even though their bSetGet lives in an inner edit.
+   IF ( __ObjHasMsg( oNode, "BSETGET" ) .AND. oNode:bSetGet != Nil ) .OR. ;
+      ( __ObjHasMsg( oNode, "LTABSTOP" ) .AND. oNode:lTabStop )
       AAdd( oDlg:GetList, oNode )
    ENDIF
 

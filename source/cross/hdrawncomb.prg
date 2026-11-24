@@ -452,6 +452,7 @@ CLASS HDateSelect INHERIT HBoard
    METHOD bChange ( b ) SETGET
    METHOD Value ( xValue ) SETGET
    METHOD Refresh()
+   METHOD onEvent( msg, wParam, lParam )
 
 ENDCLASS
 
@@ -484,6 +485,39 @@ METHOD bChange ( b ) CLASS HDateSelect
 METHOD Value( xValue ) CLASS HDateSelect
 
    RETURN ::aDrawn[1]:Value( xValue )
+
+/*
+ * onEvent()
+ *
+ * Keyboard focus.  The board is created with WS_TABSTOP (see the .T. passed
+ * to HBoard:New above), so Tab stops here.  When the board receives the
+ * focus, it passes it to the inner edit, which is the part that shows the
+ * caret and receives the keys.  Without this the board had the focus but
+ * nothing inside it did.
+ */
+METHOD onEvent( msg, wParam, lParam ) CLASS HDateSelect
+   IF msg == WM_SETFOCUS
+      IF Empty( ::oInFocus ) .AND. !Empty( ::aDrawn ) .AND. !Empty( ::aDrawn[1]:oEdit )
+         ::aDrawn[1]:oEdit:SetFocus()
+      ENDIF
+#ifndef __GTK__
+   ELSEIF msg == WM_KEYDOWN
+      /* Same calls the GETs use (hedit.prg).  Here wParam arrives as a
+       * POINTER, and comparing it with a number using == raised error
+       * BASE/1070, so hwg_Isptreq() is used: it accepts both types. */
+      IF hwg_Isptreq( wParam, VK_TAB )
+         hwg_GetSkip( ::oParent, ::handle, Iif( hwg_IsCtrlShift( .F., .T. ), -1, 1 ) )
+         RETURN 0
+      ELSEIF hwg_Isptreq( wParam, VK_RETURN )
+         /* Enter goes to the next control only in "clipper" dialogs */
+         IF hwg_GetSkip( ::oParent, ::handle, 1, .T. )
+            RETURN 0
+         ENDIF
+      ENDIF
+#endif
+   ENDIF
+
+   RETURN ::Super:onEvent( msg, wParam, lParam )
 
 /*
  * Refresh()
