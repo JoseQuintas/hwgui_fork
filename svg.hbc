@@ -20,5 +20,5 @@ libs=c++ c++abi unwind
 # ntdll, bcrypt, userenv - Rust standard library
 # shlwapi, dnsapi - glib on Windows
 libs=graphite2 ntdll bcrypt userenv shlwapi dnsapi rpcrt4 dwrite
-cflags=-D__USE_LIBRSVG ... -Os -ffunction-sections -fdata-sections -Wno-unused-command-line-argument
-ldflags=-static -Wl,/ignore:4217
+cflags=-D__USE_LIBRSVG -DCAIRO_WIN32_STATIC_BUILD -DGLIB_STATIC_COMPILATION -DGOBJECT_STATIC_COMPILATION -DGIO_STATIC_COMPILATION -DGMODULE_STATIC_COMPILATION -Os -ffunction-sections -fdata-sections -Wno-unused-command-line-argument
+ldflags=-static

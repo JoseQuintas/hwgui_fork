@@ -2283,10 +2283,6 @@ LRESULT APIENTRY StaticSubclassProc( HWND hWnd, UINT message, WPARAM wParam,
       PHB_ITEM pObject = ( PHB_ITEM ) GetWindowLongPtr( hWnd, GWLP_USERDATA );
       WNDPROC  pOld    = ( WNDPROC ) GetProp( hWnd, TEXT( "HWGUI_OLD_STATIC_PROC" ) );
 
-      /* DEBUG: show only for mouse messages to avoid screen flood */
-      if( message == WM_LBUTTONDOWN || message == WM_LBUTTONDBLCLK ||
-            message == WM_LBUTTONUP )
-
       if( pOld == NULL )
             pOld = DefWindowProc;
 
@@ -3238,207 +3234,264 @@ static void hwg_ForceEditBorders( HWND hParent )
 /*=============================================================================
  * TabSubclassProc()
  *===========================================================================*/
-LRESULT APIENTRY TabSubclassProc( HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam )
+LRESULT APIENTRY TabSubclassProc(HWND hWnd,UINT message,WPARAM wParam,LPARAM lParam)
 {
       long int res;
-      PHB_ITEM pObject = ( PHB_ITEM ) GetWindowLongPtr( hWnd, GWLP_USERDATA );
+      PHB_ITEM pObject=(PHB_ITEM)GetWindowLongPtr(hWnd,GWLP_USERDATA);
 
-      if( message == WM_LBUTTONDOWN || message == WM_LBUTTONDBLCLK || message == WM_LBUTTONUP )
+      if(message==WM_LBUTTONDOWN||message==WM_LBUTTONDBLCLK||message==WM_LBUTTONUP)
       {
             TCHITTESTINFO ht;
             int iTab;
-            ht.pt.x = GET_X_LPARAM( lParam );
-            ht.pt.y = GET_Y_LPARAM( lParam );
-            ht.flags = 0;
-            iTab = TabCtrl_HitTest( hWnd, &ht );
+            ht.pt.x=GET_X_LPARAM(lParam);
+            ht.pt.y=GET_Y_LPARAM(lParam);
+            ht.flags=0;
+            iTab=TabCtrl_HitTest(hWnd,&ht);
 
-            if( iTab >= 0 && hwg_tab_is_disabled( hWnd, iTab + 1 ) ) return 0;
-            if( iTab >= 0 )
+            if(iTab>=0&&hwg_tab_is_disabled(hWnd,iTab+1))
+                  return 0;
+
+            if(iTab>=0)
             {
-                  int iCur = TabCtrl_GetCurSel( hWnd );
-                  if( iCur == iTab ) return 0;
-                  /* Removido o RedrawWindow daqui, pois a aba ainda não mudou */
+                  int iCur=TabCtrl_GetCurSel(hWnd);
+                  if(iCur==iTab)
+                        return 0;
             }
       }
 
-      /* Trata a borda não-cliente do TabControl para não ficar branca (DARK MODE ONLY) */
-      if( message == WM_NCPAINT )
+      if(message==WM_NCPAINT)
       {
-            if( !hwg_should_apps_use_dark_mode() )
-                  return CallWindowProc( wpOrigTabProc, hWnd, message, wParam, lParam );
+            HDC hdc;
+            RECT rc,rcClient;
+            POINT pt;
+            HBRUSH hBg;
 
-            HDC hdc = GetWindowDC( hWnd );
-            RECT rc;
-            HBRUSH hBg = hwg_tab_background_brush( hWnd );
-            GetWindowRect( hWnd, &rc );
-            OffsetRect( &rc, -rc.left, -rc.top );
-            if( hBg )
-            {
-                  FillRect( hdc, &rc, hBg );
-            }
-            ReleaseDC( hWnd, hdc );
+            if(!hwg_should_apps_use_dark_mode())
+                  return CallWindowProc(wpOrigTabProc,hWnd,message,wParam,lParam);
+
+            hdc=GetWindowDC(hWnd);
+
+            if(!hdc)
+                  return 0;
+
+            GetWindowRect(hWnd,&rc);
+            GetClientRect(hWnd,&rcClient);
+
+            pt.x=0;
+            pt.y=0;
+            ClientToScreen(hWnd,&pt);
+
+            OffsetRect(&rcClient,pt.x-rc.left,pt.y-rc.top);
+            OffsetRect(&rc,-rc.left,-rc.top);
+
+            /* Protect the client area from being overwritten */
+            ExcludeClipRect(hdc,rcClient.left,rcClient.top,
+                            rcClient.right,rcClient.bottom);
+
+            hBg=hwg_tab_background_brush(hWnd);
+
+            if(hBg)
+                  FillRect(hdc,&rc,hBg);
+
+            ReleaseDC(hWnd,hdc);
             return 0;
       }
 
-      if( message == WM_PAINT )
+      if(message==WM_PAINT)
       {
-            HWND        hUpDown = FindWindowEx( hWnd, NULL, UPDOWN_CLASS, NULL );
+            HWND hUpDown=FindWindowEx(hWnd,NULL,UPDOWN_CLASS,NULL);
             PAINTSTRUCT ps;
-            HDC         hdc;
+            HDC hdc;
 
-            if( hUpDown && GetProp( hUpDown, TEXT( "HWGUI_OLD_UPDOWN_PROC" ) ) == NULL )
+            if(hUpDown&&GetProp(hUpDown,TEXT("HWGUI_OLD_UPDOWN_PROC"))==NULL)
             {
-                  WNDPROC pOld = ( WNDPROC ) SetWindowLongPtr( hUpDown, GWLP_WNDPROC, ( LONG_PTR ) TabUpDownSubclassProc );
-                  SetProp( hUpDown, TEXT( "HWGUI_OLD_UPDOWN_PROC" ), ( HANDLE ) pOld );
+                  WNDPROC pOld=(WNDPROC)SetWindowLongPtr(hUpDown,GWLP_WNDPROC,(LONG_PTR)TabUpDownSubclassProc);
+                  SetProp(hUpDown,TEXT("HWGUI_OLD_UPDOWN_PROC"),(HANDLE)pOld);
 
-                  if( hwg_should_apps_use_dark_mode() )
-                        SetWindowTheme( hUpDown, L"DarkMode_Explorer", NULL );
+                  if(hwg_should_apps_use_dark_mode())
+                        SetWindowTheme(hUpDown,L"DarkMode_Explorer",NULL);
                   else
-                        SetWindowTheme( hUpDown, L"", L"" );
+                        SetWindowTheme(hUpDown,L"",L"");
             }
 
-            hdc = BeginPaint( hWnd, &ps );
-            if( hdc )
+            hdc=BeginPaint(hWnd,&ps);
+
+            if(hdc)
             {
                   /* Exclude visible push-button rectangles so the tab background
                    * paint pass does not overwrite owner-draw buttons, while still
                    * allowing transparent Statics (@ SAY) and GroupBoxes to erase old text */
-                  HWND hChild = GetWindow( hWnd, GW_CHILD );
-                  while( hChild )
+                  HWND hChild=GetWindow(hWnd,GW_CHILD);
+                  BOOL bOld;
+
+                  /* Protect push buttons and opaque owner-draw static controls */
+                  while(hChild)
                   {
-                        if( IsWindowVisible( hChild ) )
+                        if(IsWindowVisible(hChild))
                         {
-                              TCHAR szCls[ 32 ];
-                              szCls[ 0 ] = 0;
-                              GetClassName( hChild, szCls, 31 );
-                              if( lstrcmpi( szCls, TEXT( "Button" ) ) == 0 &&
-                                    ( GetWindowLong( hChild, GWL_STYLE ) & 0x0F ) != BS_GROUPBOX )
+                              TCHAR szCls[32];
+                              LONG_PTR nStyle=GetWindowLongPtr(hChild,GWL_STYLE);
+                              LONG_PTR nExStyle=GetWindowLongPtr(hChild,GWL_EXSTYLE);
+
+                              szCls[0]=0;
+                              GetClassName(hChild,szCls,31);
+
+                              if((lstrcmpi(szCls,TEXT("Button"))==0&&
+                                    (nStyle&0x0F)!=BS_GROUPBOX)||
+                                    (lstrcmpi(szCls,TEXT("Static"))==0&&
+                                    (nStyle&SS_TYPEMASK)==SS_OWNERDRAW&&
+                                    !(nExStyle&WS_EX_TRANSPARENT)))
                               {
                                     RECT rcChild;
-                                    GetWindowRect( hChild, &rcChild );
-                                    MapWindowPoints( HWND_DESKTOP, hWnd, ( LPPOINT ) &rcChild, 2 );
-                                    ExcludeClipRect( hdc, rcChild.left, rcChild.top, rcChild.right, rcChild.bottom );
+                                    GetWindowRect(hChild,&rcChild);
+                                    MapWindowPoints(HWND_DESKTOP,hWnd,(LPPOINT)&rcChild,2);
+                                    ExcludeClipRect(hdc,rcChild.left,rcChild.top,
+                                                    rcChild.right,rcChild.bottom);
                               }
                         }
-                        hChild = GetWindow( hChild, GW_HWNDNEXT );
+                        hChild=GetWindow(hChild,GW_HWNDNEXT);
                   }
 
-                  BOOL bOld = s_bTabPainting;
-                  s_bTabPainting = TRUE;
-                  hwg_tab_paint_to_dc( hWnd, hdc );
-                  s_bTabPainting = bOld;
-                  EndPaint( hWnd, &ps );
-
-                  /* ADDED FIX: Force the borders of all Edit controls to be painted
-                   * AFTER the Tab and GroupBox have finished painting. */
-                  hwg_ForceEditBorders( hWnd );
+                  bOld=s_bTabPainting;
+                  s_bTabPainting=TRUE;
+                  hwg_tab_paint_to_dc(hWnd,hdc);
+                  s_bTabPainting=bOld;
             }
+
+            EndPaint(hWnd,&ps);
+
+            /* ADDED FIX: Force the borders of all Edit controls to be painted
+             * AFTER the Tab and GroupBox have finished painting. */
+            hwg_ForceEditBorders(hWnd);
             return 0;
       }
-      else if( message == WM_ERASEBKGND )
+      else if(message==WM_ERASEBKGND)
       {
-            if( !hwg_should_apps_use_dark_mode() )
-                  return CallWindowProc( wpOrigTabProc, hWnd, message, wParam, lParam );
+            HBRUSH hBg;
+            RECT rcClip;
+            HDC hdcErase=(HDC)wParam;
 
-            HBRUSH hBg = hwg_tab_background_brush( hWnd );
-            RECT   rcClip;
-            HDC    hdcErase = ( HDC ) wParam;
+            if(!hwg_should_apps_use_dark_mode())
+                  return CallWindowProc(wpOrigTabProc,hWnd,message,wParam,lParam);
 
-            if( hBg && hdcErase && GetClipBox( hdcErase, &rcClip ) != ERROR )
+            hBg=hwg_tab_background_brush(hWnd);
+
+            if(hBg&&hdcErase&&GetClipBox(hdcErase,&rcClip)!=ERROR)
             {
-                  /* Exclude visible push-button rectangles from background erasure */
-                  HWND hChild = GetWindow( hWnd, GW_CHILD );
-                  while( hChild )
+                  HWND hChild=GetWindow(hWnd,GW_CHILD);
+                  int nSavedDC=SaveDC(hdcErase);
+
+                  if(!nSavedDC)
+                        return CallWindowProc(wpOrigTabProc,hWnd,message,wParam,lParam);
+
+                  /* Exclude opaque controls from background erasure */
+                  while(hChild)
                   {
-                        if( IsWindowVisible( hChild ) )
+                        if(IsWindowVisible(hChild))
                         {
-                              TCHAR szCls[ 32 ];
-                              szCls[ 0 ] = 0;
-                              GetClassName( hChild, szCls, 31 );
-                              if( lstrcmpi( szCls, TEXT( "Button" ) ) == 0 &&
-                                    ( GetWindowLong( hChild, GWL_STYLE ) & 0x0F ) != BS_GROUPBOX )
+                              TCHAR szCls[32];
+                              LONG_PTR nStyle=GetWindowLongPtr(hChild,GWL_STYLE);
+                              LONG_PTR nExStyle=GetWindowLongPtr(hChild,GWL_EXSTYLE);
+
+                              szCls[0]=0;
+                              GetClassName(hChild,szCls,31);
+
+                              if((lstrcmpi(szCls,TEXT("Button"))==0&&
+                                    (nStyle&0x0F)!=BS_GROUPBOX)||
+                                    (lstrcmpi(szCls,TEXT("Static"))==0&&
+                                    (nStyle&SS_TYPEMASK)==SS_OWNERDRAW&&
+                                    !(nExStyle&WS_EX_TRANSPARENT)))
                               {
                                     RECT rcChild;
-                                    GetWindowRect( hChild, &rcChild );
-                                    MapWindowPoints( HWND_DESKTOP, hWnd, ( LPPOINT ) &rcChild, 2 );
-                                    ExcludeClipRect( hdcErase, rcChild.left, rcChild.top, rcChild.right, rcChild.bottom );
+                                    GetWindowRect(hChild,&rcChild);
+                                    MapWindowPoints(HWND_DESKTOP,hWnd,(LPPOINT)&rcChild,2);
+                                    ExcludeClipRect(hdcErase,rcChild.left,rcChild.top,
+                                                    rcChild.right,rcChild.bottom);
                               }
                         }
-                        hChild = GetWindow( hChild, GW_HWNDNEXT );
+                        hChild=GetWindow(hChild,GW_HWNDNEXT);
                   }
 
-                  FillRect( hdcErase, &rcClip, hBg );
+                  FillRect(hdcErase,&rcClip,hBg);
+                  RestoreDC(hdcErase,nSavedDC);
                   return 1;
             }
       }
-      else if( message == WM_PRINTCLIENT )
+      else if(message==WM_PRINTCLIENT)
       {
-            HDC hdcPrint = ( HDC ) wParam;
+            HDC hdcPrint=(HDC)wParam;
 
-            if( hdcPrint && !s_bTabPainting && ( lParam & PRF_CLIENT ) )
+            if(hdcPrint&&!s_bTabPainting&&(lParam&PRF_CLIENT))
             {
-                  s_bTabPainting = TRUE;
-                  hwg_tab_paint_to_dc( hWnd, hdcPrint );
-                  s_bTabPainting = FALSE;
+                  s_bTabPainting=TRUE;
+                  hwg_tab_paint_to_dc(hWnd,hdcPrint);
+                  s_bTabPainting=FALSE;
                   return 0;
             }
             else
             {
-                  LRESULT lr = CallWindowProc( wpOrigTabProc, hWnd, message, wParam, lParam );
-                  if( hdcPrint ) hwg_tab_draw_disabled_captions( hWnd, hdcPrint );
+                  LRESULT lr=CallWindowProc(wpOrigTabProc,hWnd,message,wParam,lParam);
+
+                  if(hdcPrint)
+                        hwg_tab_draw_disabled_captions(hWnd,hdcPrint);
+
                   return lr;
             }
       }
-      else if( message == WM_DRAWITEM )
+      else if(message==WM_DRAWITEM)
       {
             /* Forward owner-draw notifications (e.g. dark mode BS_OWNERDRAW buttons)
              * to the parent window where HWGUI handles DrawFromLpDis() */
-            HWND hParent = GetParent( hWnd );
-            if( hParent )
+            HWND hParent=GetParent(hWnd);
+
+            if(hParent)
             {
-                  LRESULT lr = SendMessage( hParent, message, wParam, lParam );
-                  return lr ? lr : 1;
+                  LRESULT lr=SendMessage(hParent,message,wParam,lParam);
+                  return lr?lr:1;
             }
       }
 
-      if( !pSym_onEvent ) pSym_onEvent = hb_dynsymFindName( "ONEVENT" );
+      if(!pSym_onEvent)
+            pSym_onEvent=hb_dynsymFindName("ONEVENT");
 
-      if( pSym_onEvent && pObject )
+      if(pSym_onEvent&&pObject)
       {
-            hb_vmPushSymbol( hb_dynsymSymbol( pSym_onEvent ) );
-            hb_vmPush( pObject );
-            hb_vmPushLong( ( LONG ) message );
-            HB_PUSHITEM( wParam );
-            HB_PUSHITEM( lParam );
-            hb_vmSend( 3 );
+            hb_vmPushSymbol(hb_dynsymSymbol(pSym_onEvent));
+            hb_vmPush(pObject);
+            hb_vmPushLong((LONG)message);
+            HB_PUSHITEM(wParam);
+            HB_PUSHITEM(lParam);
+            hb_vmSend(3);
 
             /* FIX: After HWGUI processes the tab change (TCN_SELCHANGE),
              * we force the Tab and its children to paint synchronously.
              * Then we force the borders of the GETs to be redrawn on top,
              * ensuring dark borders appear even inside GroupBoxes. */
-            if( message == WM_NOTIFY )
+            if(message==WM_NOTIFY)
             {
-                  LPNMHDR pnmh = ( LPNMHDR ) lParam;
-                  if( pnmh && pnmh->code == TCN_SELCHANGE )
+                  LPNMHDR pnmh=(LPNMHDR)lParam;
+
+                  if(pnmh&&pnmh->code==TCN_SELCHANGE)
                   {
-                        UpdateWindow( hWnd );
-                        hwg_ForceChildFrames( hWnd );
+                        UpdateWindow(hWnd);
+                        hwg_ForceChildFrames(hWnd);
                   }
             }
 
-            if( HB_ISPOINTER( -1 ) )
-                  return (LRESULT) HB_PARHANDLE( -1 );
+            if(HB_ISPOINTER(-1))
+                  return (LRESULT)HB_PARHANDLE(-1);
             else
             {
-                  res = hb_parnl( -1 );
-                  if( res == -1 )
-                        return ( CallWindowProc( wpOrigTabProc, hWnd, message, wParam, lParam ) );
+                  res=hb_parnl(-1);
+
+                  if(res==-1)
+                        return CallWindowProc(wpOrigTabProc,hWnd,message,wParam,lParam);
                   else
                         return res;
             }
       }
       else
-            return ( CallWindowProc( wpOrigTabProc, hWnd, message, wParam, lParam ) );
+            return CallWindowProc(wpOrigTabProc,hWnd,message,wParam,lParam);
 }
 
 /*=============================================================================

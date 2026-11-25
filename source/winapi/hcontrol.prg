@@ -297,7 +297,8 @@ METHOD New( oWndParent, nId, nStyle, nLeft, nTop, nWidth, nHeight, ;
    /* AUTO-TRANSP: plain text label without explicit background.
     * Removed the parent check (HTAB) so it also works inside HGROUP (GroupBox).
     * This prevents grey rectangles appearing behind labels. */
-   IF Empty( lTransp ) .AND. bColor == NIL .AND. bPaint == NIL
+   IF Empty( lTransp ) .AND. bColor == NIL .AND. bPaint == NIL .AND. ;
+      ( nStyle == NIL .OR. hwg_bitand( nStyle, WS_BORDER ) == 0 )
       IF Iif( nStyle == NIL, 0, hwg_bitand( nStyle, 0x1F ) ) <= 2   // SS_LEFT, SS_CENTER, SS_RIGHT
          lTransp := .T.
          lAutoTransp := .T.
