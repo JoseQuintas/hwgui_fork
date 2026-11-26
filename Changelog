@@ -16,6 +16,14 @@
 */
 
 2026-11-26 10:43 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
+  * source/winapi/hcwindow.prg
+    * onCtlColor(): preserve custom background and text colors for
+      HEDIT, HRICHEDIT and HGET controls in dark mode. Use the dark
+      palette when the background color is NIL or matches the default
+      COLOR_BTNHIGHLIGHT, preventing standard GETs from displaying
+      a white background while respecting custom BACKCOLOR values.
+
+2026-11-26 10:43 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
   * source/winapi/draw.c
     * HWG_FILLRECT(): accept both pointer and numeric brush handles.
     * HWG_DRAWBUTTON(): use single-pixel borders and distinct colors

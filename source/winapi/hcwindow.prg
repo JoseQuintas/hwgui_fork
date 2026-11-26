@@ -428,6 +428,16 @@ STATIC FUNCTION onCtlColor( oWnd, wParam, lParam )
       IF oCtrl:className() == "HEDIT" .OR. ;
          oCtrl:className() == "HRICHEDIT" .OR. ;
          oCtrl:className() == "HGET"
+
+         /* Preserve custom background colors in dark mode. */
+         IF oCtrl:bcolor != NIL .AND. oCtrl:brush != NIL .AND. ;
+            oCtrl:bcolor != hwg_Getsyscolor( COLOR_BTNHIGHLIGHT )
+            hwg_SetBkColor( wParam, oCtrl:bcolor )
+            hwg_SetTextColor( wParam, iif( oCtrl:tcolor != NIL, ;
+               oCtrl:tcolor, ContrastColor( oCtrl:bcolor ) ) )
+            RETURN oCtrl:brush:handle
+         ENDIF
+
          hwg_SetBkColor( wParam, hwg_DarkThemeColor( 2 ) )
          hwg_SetTextColor( wParam, hwg_DarkThemeColor( 3 ) )
          RETURN hwg_GetDarkBrush( 2 )
