@@ -334,8 +334,14 @@ METHOD Paint() CLASS HOwnButton
          hwg_Drawbutton( hDC, 0, 0, aCoors[3], aCoors[4], 2 )
       ENDIF
    ELSE
-      IF ::state == OBTN_NORMAL
-         hwg_Drawbutton( hDC, 0, 0, aCoors[3], aCoors[4], 5 )
+      IF ::state == OBTN_NORMAL .OR. ::state == OBTN_MOUSOVER
+         /* Highlight the border when the button has focus or mouseover. */
+         IF hwg_ShouldAppsUseDarkMode() .AND. ;
+            ( ::handle == hwg_Getfocus() .OR. ::state == OBTN_MOUSOVER )
+            hwg_Drawbutton( hDC, 0, 0, aCoors[3], aCoors[4], 1 )
+         ELSE
+            hwg_Drawbutton( hDC, 0, 0, aCoors[3], aCoors[4], 5 )
+         ENDIF
       ELSEIF ::state == OBTN_PRESSED
          hwg_Drawbutton( hDC, 0, 0, aCoors[3], aCoors[4], 6 )
       ENDIF

@@ -840,7 +840,8 @@ HB_FUNC( HWG_FILLRECT )
       rc.bottom = hb_parni( 5 );
 
       FillRect( ( HDC ) HB_PARHANDLE( 1 ), &rc,
-                HB_ISPOINTER( 6 ) ? ( HBRUSH )HB_PARHANDLE( 6 ) : ( HBRUSH )hb_parptr(6) );
+                HB_ISPOINTER( 6 ) ? ( HBRUSH ) HB_PARHANDLE( 6 ) :
+                ( HBRUSH ) ( HB_PTRUINT ) hb_parnint( 6 ) );
 }
 
 /*=============================================================================
@@ -924,7 +925,27 @@ HB_FUNC( HWG_DRAWBUTTON )
       rc.top = hb_parni( 3 );
       rc.right = hb_parni( 4 );
       rc.bottom = hb_parni( 5 );
+      /* Draw dark buttons with distinct normal, focused and pressed states. */
+      if( hwg_should_apps_use_dark_mode() )
+      {
+            FillRect( hDC, &rc, hwg_get_dark_brush( 0 ) );
 
+            if( iType != 0 )
+            {
+                  HBRUSH hBorder = CreateSolidBrush(
+                        ( iType & 2 ) ? RGB( 120, 120, 120 ) :
+                        ( iType & 4 ) ? RGB( 100, 100, 100 ) :
+                        RGB( 230, 230, 230 ) );
+
+                  if( hBorder )
+                  {
+                        FrameRect( hDC, &rc, hBorder );
+                        DeleteObject( hBorder );
+                  }
+            }
+
+            return;
+      }
       /* In dark mode use HWGUI's dark brush instead of COLOR_3DFACE,
        * which Windows does not switch to a dark tone. */
       if( hwg_should_apps_use_dark_mode() )
