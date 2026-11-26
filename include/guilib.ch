@@ -539,8 +539,7 @@
                     <bLfocus>,<ctoolt>,<color>,<bcolor>,<bOther>,<.lallowtabs.>,<bChange> );
     [; hwg_SetCtrlName( <oEdit>,<(oEdit)> )]
 
-
-#xcommand @ <x>,<y> BUTTON [ <oBut> CAPTION ] <caption> ;
+#xcommand @ <x>,<y> BUTTON [ <oBut> CAPTION ] [ <caption> ] ;
             [ OF <oWnd> ]              ;
             [ ID <nId> ]               ;
             [ SIZE <width>, <height> ] ;

@@ -15,6 +15,12 @@
  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 */
 
+2026-11-26 15:11 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
+  * include/guilib.ch
+    * BUTTON: make the caption parameter optional, allowing
+      image-only buttons without requiring an empty caption string.
+      Existing BUTTON syntax remains unchanged.
+
 2026-11-26 10:43 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
   * source/winapi/hcwindow.prg
     * onCtlColor(): preserve custom background and text colors for
