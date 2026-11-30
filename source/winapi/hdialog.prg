@@ -618,6 +618,7 @@ FUNCTION hwg_EndDialog( handle )
       oDlg:DelItem()
       lRes := .T.
    ELSE
+
       lRes := Hwg__EndDialog( hWindow )
 
       /* Detach from ::aModalDialogs *now*. EndDialog() only schedules the
@@ -636,7 +637,11 @@ FUNCTION hwg_EndDialog( handle )
          the dialog that actually opened it - exactly the "next dialog
          falls behind the first one" symptom seen after repeating the
          same open/close sequence. */
-      oDlg:DelItem()
+
+      IF lREs
+         oDlg:DelItem()
+      ENDIF
+
    ENDIF
 
    RETURN lRes

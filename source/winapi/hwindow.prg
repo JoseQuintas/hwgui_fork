@@ -112,10 +112,23 @@ FUNCTION hwg_onDestroy( oWnd )
 
    LOCAL i, nHandle := oWnd:handle
 
-   // Check if this window is still registered before attempting removal.
-   // This prevents duplicate WM_DESTROY processing on an already removed window.
-   IF Ascan( HWindow():aWindows, {|o| hwg_Isptreq( o:handle, nHandle ) } ) == 0
-      RETURN 0   // Already removed, nothing to do
+   // Dialogs have their own registration lists.
+   // Modal dialogs may already have been removed
+   // by hwg_EndDialog() before WM_DESTROY.
+
+   IF __ObjHasMsg( oWnd, "AMODALDIALOGS" )
+
+      IF oWnd:nHolder == 0
+         RETURN 0
+      ENDIF
+
+   ELSE
+
+      IF Ascan( HWindow():aWindows, ;
+            {|o| hwg_Isptreq( o:handle, nHandle ) } ) == 0
+         RETURN 0
+      ENDIF
+
    ENDIF
 
    IF oWnd:oEmbedded != Nil
@@ -123,7 +136,8 @@ FUNCTION hwg_onDestroy( oWnd )
       oWnd:oEmbedded := Nil
    ENDIF
 
-   IF ( i := Ascan( HTimer():aTimers, {|o| hwg_Isptreq( o:oParent:handle, nHandle ) } ) ) != 0
+   IF ( i := Ascan( HTimer():aTimers, ;
+         {|o| hwg_Isptreq( o:oParent:handle, nHandle ) } ) ) != 0
       HTimer():aTimers[i]:End()
    ENDIF
 

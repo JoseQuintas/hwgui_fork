@@ -1222,24 +1222,15 @@ HB_FUNC( HWG_EXITPROCESS )
 
 HB_FUNC( HWG_DECREASEHOLDERS )
 {
-/*
-   PHB_ITEM pObject = hb_param( 1, HB_IT_OBJECT );
-   #ifndef  UIHOLDERS
-   if( pObject->item.asArray.value->ulHolders )
-      pObject->item.asArray.value->ulHolders--;
-   #else
-   if( pObject->item.asArray.value->uiHolders )
-      pObject->item.asArray.value->uiHolders--;
-   #endif
-*/
-   HWND hWnd = ( HWND ) HB_PARHANDLE( 1 );
-   PHB_ITEM pObject = ( PHB_ITEM ) GetWindowLongPtr( hWnd, GWLP_USERDATA );
+      HWND hWnd = ( HWND ) HB_PARHANDLE( 1 );
+      PHB_ITEM pObject = ( PHB_ITEM )
+      GetWindowLongPtr( hWnd, GWLP_USERDATA );
 
-   if( pObject )
-   {
-      hb_itemRelease( pObject );
-      SetWindowLongPtr( hWnd, GWLP_USERDATA, 0 );
-   }
+      if( pObject )
+      {
+            SetWindowLongPtr( hWnd, GWLP_USERDATA, 0 );
+            hb_itemRelease( pObject );
+      }
 }
 
 HB_FUNC( HWG_SETTOPMOST )

@@ -84,7 +84,7 @@ HB_FUNC( HWG_CREATEDIALOG )
 
 HB_FUNC( HWG__ENDDIALOG )
 {
-      EndDialog( ( HWND ) HB_PARHANDLE( 1 ), TRUE );
+      hb_retl( EndDialog( ( HWND ) HB_PARHANDLE( 1 ), TRUE ) );
 }
 
 // ------------------------------------------------------------
@@ -395,7 +395,7 @@ static LPDLGTEMPLATE s_CreateDlgTemplate( PHB_ITEM pObj, int x1, int y1,
             /* Large captions are excluded here - see s_FixupLargeCaptions() */
             {
                   HB_SIZE nCapLen = s_nWideStringLen( GetObjectVar( pControl, "TITLE" ) );
-                  lTemplateSize += ( nCapLen > HWG_MAX_INLINE_CAPTION ) ? 0 : nCapLen;
+                  lTemplateSize += ( nCapLen > HWG_MAX_INLINE_CAPTION ) ? 1 : nCapLen;
             }
             lTemplateSize += lTemplateSize & 1;
       }
@@ -480,9 +480,6 @@ static LPDLGTEMPLATE s_CreateDlgTemplate( PHB_ITEM pObj, int x1, int y1,
 
                                                                                                                                               *p++ = 0;                 // Advance pointer over nExtraStuff WORD.
       }
-
-      p = s_lpwAlign( p );
-      *p = 0;                      // Number of bytes of extra data.
 
       hb_itemRelease( pControls );
 
@@ -960,11 +957,14 @@ static INT_PTR CALLBACK s_DlgProc( HWND hDlg, UINT uMsg, WPARAM wParam, LPARAM l
 
             if( fDestroying )
             {
-                  /* Release the duplicated item created in SetWindowObject(), only
-                   a fter the ONEVENT( WM_DESTROY ) call has already been deliv*ered
-                   to the .prg side */
-                  SetWindowLongPtr( hDlg, GWLP_USERDATA, 0 );
-                  hb_itemRelease( pObject );
+                  pObject = ( PHB_ITEM )
+                  GetWindowLongPtr( hDlg, GWLP_USERDATA );
+
+                  if( pObject )
+                  {
+                        SetWindowLongPtr( hDlg, GWLP_USERDATA, 0 );
+                        hb_itemRelease( pObject );
+                  }
             }
 
             if( HB_ISPOINTER( -1 ) )

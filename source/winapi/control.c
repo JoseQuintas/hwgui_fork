@@ -2318,8 +2318,23 @@ LRESULT APIENTRY StaticSubclassProc( HWND hWnd, UINT message, WPARAM wParam,
  *===========================================================================*/
 HB_FUNC( HWG_INITEDITPROC )
 {
-   wpOrigEditProc = ( WNDPROC ) SetWindowLongPtr( ( HWND ) HB_PARHANDLE( 1 ),
-         GWLP_WNDPROC, ( LONG_PTR ) EditSubclassProc );
+      HWND hWnd = ( HWND ) HB_PARHANDLE( 1 );
+      WNDPROC pOld;
+
+      if( !IsWindow( hWnd ) )
+            return;
+
+      pOld = ( WNDPROC ) GetWindowLongPtr( hWnd, GWLP_WNDPROC );
+
+      if( pOld && pOld != ( WNDPROC ) EditSubclassProc )
+      {
+            pOld = ( WNDPROC ) SetWindowLongPtr(
+                  hWnd, GWLP_WNDPROC,
+                  ( LONG_PTR ) EditSubclassProc );
+
+            if( pOld )
+                  wpOrigEditProc = pOld;
+      }
 }
 
 #define HWG_DARKEDIT_BORDER_RGB   RGB( 90, 90, 90 )
@@ -2391,51 +2406,66 @@ static BOOL hwg_dark_edit_ncpaint( HWND hWnd )
  * EditSubclassProc()
  * Edit control subclass procedure
  *===========================================================================*/
-LRESULT APIENTRY EditSubclassProc( HWND hWnd, UINT message, WPARAM wParam,
-      LPARAM lParam )
+LRESULT APIENTRY EditSubclassProc( HWND hWnd, UINT message,
+                                   WPARAM wParam, LPARAM lParam )
 {
-   long int res;
-   PHB_ITEM pObject = ( PHB_ITEM ) GetWindowLongPtr( hWnd, GWLP_USERDATA );
+      LRESULT res;
+      PHB_ITEM pObject;
+      WNDPROC pOld = wpOrigEditProc;
 
-   /* ADDED FIX: When the GET becomes visible (e.g., switching tabs),
-    * force the non-client area (border) to be redrawn immediately.
-    * This ensures the dark border appears on GETs inside GroupBoxes without
-    * needing to hover the mouse over them. */
-   if( message == WM_SHOWWINDOW && wParam )
-   {
-         SetWindowPos( hWnd, NULL, 0, 0, 0, 0,
-                       SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED );
-   }
-
-   if( message == WM_NCPAINT && hwg_dark_edit_ncpaint( hWnd ) )
-       return 0;
-
-   if( !pSym_onEvent )
-      pSym_onEvent = hb_dynsymFindName( "ONEVENT" );
-
-   if( pSym_onEvent && pObject )
-   {
-      hb_vmPushSymbol( hb_dynsymSymbol( pSym_onEvent ) );
-      hb_vmPush( pObject );
-      hb_vmPushLong( ( LONG ) message );
-      HB_PUSHITEM( wParam );
-      HB_PUSHITEM( lParam );
-      hb_vmSend( 3 );
-      if( HB_ISPOINTER( -1 ) )
-         return (LRESULT) HB_PARHANDLE( -1 );
-      else
+      if( message == WM_SHOWWINDOW && wParam )
       {
-         res = hb_parnl( -1 );
-         if( res == -1 )
-            return ( CallWindowProc( wpOrigEditProc, hWnd, message, wParam,
-                        lParam ) );
-         else
-            return res;
+            SetWindowPos( hWnd, NULL, 0, 0, 0, 0,
+                          SWP_NOMOVE | SWP_NOSIZE |
+                          SWP_NOZORDER | SWP_NOACTIVATE |
+                          SWP_FRAMECHANGED );
+
+            if( !IsWindow( hWnd ) )
+                  return 0;
       }
-   }
-   else
-      return ( CallWindowProc( wpOrigEditProc, hWnd, message, wParam,
-                  lParam ) );
+
+      if( message == WM_NCPAINT &&
+            hwg_dark_edit_ncpaint( hWnd ) )
+            return 0;
+
+      /* Retrieve the Harbour object after operations
+       *     that may generate synchronous window messages. */
+
+      pObject = ( PHB_ITEM )
+      GetWindowLongPtr( hWnd, GWLP_USERDATA );
+
+      if( !pSym_onEvent )
+            pSym_onEvent = hb_dynsymFindName( "ONEVENT" );
+
+      if( pSym_onEvent && pObject )
+      {
+            hb_vmPushSymbol( hb_dynsymSymbol( pSym_onEvent ) );
+            hb_vmPush( pObject );
+            hb_vmPushLong( ( LONG ) message );
+            HB_PUSHITEM( wParam );
+            HB_PUSHITEM( lParam );
+            hb_vmSend( 3 );
+
+            if( HB_ISPOINTER( -1 ) )
+                  return ( LRESULT ) HB_PARHANDLE( -1 );
+
+            res = ( LRESULT ) hb_parnint( -1 );
+
+            if( res != -1 )
+                  return res;
+
+            /* The Harbour callback may have destroyed
+             *        the native control. */
+
+            if( !IsWindow( hWnd ) )
+                  return 0;
+      }
+
+      if( pOld && pOld != ( WNDPROC ) EditSubclassProc )
+            return CallWindowProc( pOld, hWnd, message,
+                                   wParam, lParam );
+
+            return DefWindowProc( hWnd, message, wParam, lParam );
 }
 
 /*=============================================================================

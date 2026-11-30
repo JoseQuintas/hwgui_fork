@@ -15,6 +15,38 @@
  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 */
 
+2026-11-30 12:13 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
+  * source/winapi/dialog.c
+    ! Fixed heap corruption in s_CreateDlgTemplate().
+    ! Corrected template size calculation for large Unicode captions,
+      accounting for the empty caption terminator.
+    ! Removed redundant trailing WORD write after the last dialog
+      control, preventing a buffer overrun.
+    ! Fixed random application crashes caused by corrupted dialog
+      template memory detected during GlobalFree().
+    ! Protected s_DlgProc() against potential double release of
+      the Harbour window object.
+    ! HWG__ENDDIALOG() now returns the result of EndDialog().
+
+  * source/winapi/control.c
+    ! Prevented duplicate subclassing in HWG_INITEDITPROC().
+    ! Added window validity checks in EditSubclassProc().
+    ! Improved pointer-sized return value handling and protection
+      against invalid original window procedures.
+
+  * source/winapi/window.c
+    ! HWG_DECREASEHOLDERS() now clears GWLP_USERDATA before
+      releasing the Harbour object, preventing potential access
+      to a released object during reentrant calls.
+
+  * source/winapi/hdialog.prg
+    ! Modal dialogs are removed from aModalDialogs only after
+      a successful EndDialog() call.
+
+  * source/winapi/hwindow.prg
+    ! Adjusted hwg_onDestroy() to handle dialog objects separately
+      from regular windows.
+
 2026-11-26 15:11 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
   * include/guilib.ch
     * BUTTON: make the caption parameter optional, allowing
