@@ -15,7 +15,37 @@
  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 */
 
-2026-11-30 Itamar Lins (itamarlins/at/gmail.com)
+2026-12-01 20:20 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
+  * source/winapi/hprinter.prg
+    + Added SavePDF() method to HPrinter.
+    + Native raster PDF export without external PDF libraries
+      or printer driver dependencies.
+    + Optional Microsoft Print to PDF support.
+
+  + source/winapi/hprinterpdf.prg
+    + Native PDF writer using the existing HPrinter renderer.
+    + Custom paper dimensions.
+    + Configurable resolution (72-600 DPI).
+    + Flate compression using hb_ZCompress().
+
+  + source/winapi/wpdf.c
+    + Added GDI memory surface functions for PDF rendering.
+      hwg_PdfCreateSurface()
+      hwg_PdfSurfaceRGB()
+      hwg_PdfDestroySurface()
+
+  * source/winapi/wprint.c
+    + Added optional output filename to hwg_StartDoc().
+    + Added hwg_AddPrinterForm().
+
+  * hwgui.hbm
+    + Added new PDF source files.
+
+  + samples/testpdf.prg
+    + Sample demonstrating native PDF export with
+      custom paper dimensions.
+
+2026-11-30 22:47 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
   * source/winapi/control.c
     ! Fixed default CheckBox and RadioButton indicator rendering
       in Dark Mode.

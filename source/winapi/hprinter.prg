@@ -105,6 +105,8 @@ STATIC crlf := e"\r\n"
    METHOD End()
    METHOD LoadScript( cScriptFile )
    METHOD SaveScript( cScriptFile )
+   METHOD SavePDF( cFile, lDriver, nDpi )
+   METHOD SavePDFDriver( cFile )
    METHOD Box( x1, y1, x2, y2, oPen, oBrush )
    METHOD Line( x1, y1, x2, y2, oPen )
    METHOD Say( cString, x1, y1, x2, y2, nOpt, oFont, nTextColor, nBkColor )
@@ -1355,6 +1357,53 @@ METHOD PrintScript( hDC, nPage, x1, y1, x2, y2 ) CLASS HPrinter
    NEXT
 
    RETURN Nil
+
+METHOD SavePDF( cFile, lDriver, nDpi ) CLASS HPrinter
+   IF lDriver == .T.
+      RETURN ::SavePDFDriver( cFile )
+   ENDIF
+   RETURN hwg_HPrinterPDF( Self, cFile, nDpi )
+
+METHOD SavePDFDriver( cFile ) CLASS HPrinter
+   LOCAL hDC, aArea, i, lOk := .T.
+   IF Empty(cFile) .OR. Empty(::aPages)
+      RETURN .F.
+   ENDIF
+   hDC := hwg_OpenPrinter("Microsoft Print to PDF")
+   IF Empty(hDC)
+      RETURN .F.
+   ENDIF
+   IF !hwg_SetDocumentProperties(hDC,"Microsoft Print to PDF",::FormType,::nOrient==2,1,0,0,0,::PaperLength,::PaperWidth)
+      hwg_DeleteDC(hDC)
+      RETURN .F.
+   ENDIF
+   aArea := hwg_GetDeviceArea(hDC)
+   IF hwg_StartDoc(hDC,"HwGUI PDF",cFile)<=0
+      hwg_DeleteDC(hDC)
+      RETURN .F.
+   ENDIF
+   FOR i := 1 TO Len(::aPages)
+      IF hwg_StartPage(hDC)<=0
+         lOk := .F.
+         EXIT
+      ENDIF
+      IF ::lUseMeta
+         lOk := hwg_PlayEnhMetaFile(hDC,::aPages[i],0,0,aArea[1],aArea[2])!=0
+      ELSE
+         ::PrintScript(hDC,i,0,0,aArea[1],aArea[2])
+      ENDIF
+      IF !lOk .OR. hwg_EndPage(hDC)<=0
+         lOk := .F.
+         EXIT
+      ENDIF
+   NEXT
+   IF lOk
+      lOk := hwg_EndDoc(hDC)>0
+   ELSE
+      hwg_AbortDoc(hDC)
+   ENDIF
+   hwg_DeleteDC(hDC)
+   RETURN lOk
 
 STATIC FUNCTION MessProc( oPrinter, oPanel, lParam )
 

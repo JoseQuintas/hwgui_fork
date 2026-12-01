@@ -281,21 +281,25 @@ HB_FUNC( HWG_CLOSEPRINTER )
  * Starts a print job
  * Param 1: Printer DC
  * Param 2: Document name
- * Returns: Job ID or 0 on error
+ * Param 3: Output file name (optional)
+ * Returns: Positive job ID on success, nonpositive on error
  *===========================================================================*/
 HB_FUNC( HWG_STARTDOC )
 {
    void *hText;
+   void *hOutput = NULL;
    DOCINFO di;
+   LPCTSTR lpOutput = HB_PARSTR( 3, &hOutput, NULL );
 
    di.cbSize = sizeof( DOCINFO );
    di.lpszDocName = HB_PARSTR( 2, &hText, NULL );
-   di.lpszOutput = NULL;
+   di.lpszOutput = ( lpOutput && lpOutput[0] ) ? lpOutput : NULL;
    di.lpszDatatype = NULL;
    di.fwType = 0;
 
    hb_retnl( ( LONG ) StartDoc( ( HDC ) HB_PARHANDLE( 1 ), &di ) );
    hb_strfree( hText );
+   hb_strfree( hOutput );
 }
 
 /*=============================================================================
@@ -604,20 +608,20 @@ HB_FUNC( HWG_SETDOCUMENTPROPERTIES )
                }
                else
                {
-                  if( HB_ISCHAR( 3 ) )
-                  {
-                     void *hFormName;
-                     HB_SIZE len;
-                     LPCTSTR lpFormName = HB_PARSTR( 3, &hFormName, &len );
-
-                     if( lpFormName && len && len < CCHFORMNAME )
+                     if( HB_ISCHAR( 3 ) )
                      {
-                        memcpy( pDevMode->dmFormName, lpFormName,
-                              ( len + 1 ) * sizeof( TCHAR ) );
-                        dInit |= DM_FORMNAME;
+                           void *hFormName;
+                           HB_SIZE len;
+                           LPCTSTR lpFormName = HB_PARSTR( 3, &hFormName, &len );
+
+                           if( lpFormName && len && len < CCHFORMNAME )
+                           {
+                                 memcpy( pDevMode->dmFormName, lpFormName,
+                                         ( len + 1 ) * sizeof( TCHAR ) );
+                                 dInit |= DM_FORMNAME;
+                           }
+                           hb_strfree( hFormName );
                      }
-                     hb_strfree( hFormName );
-                  }
                   else if( HB_ISNUM( 3 ) && hb_parnl( 3 ) )
                   {
                      pDevMode->dmPaperSize = ( short ) hb_parnl( 3 );
@@ -665,6 +669,7 @@ HB_FUNC( HWG_SETDOCUMENTPROPERTIES )
                if( DocumentProperties( 0, hPrinter, ( LPTSTR ) lpPrinterName,
                      pDevMode, pDevMode, fMode ) == IDOK )
                {
+
                   if( HB_ISBYREF( 3 ) && !bCustomFormSize )
                   {
                      if( HB_ISCHAR( 3 ) )
@@ -700,5 +705,66 @@ HB_FUNC( HWG_SETDOCUMENTPROPERTIES )
    hb_retl( Result );
 }
 
+/*=============================================================================
+ * HWG_ADDPRINTERFORM()
+ * Registers a custom printer form
+ * Param 1: Printer name
+ * Param 2: Form name
+ * Param 3: Width in millimeters
+ * Param 4: Height in millimeters
+ * Returns: Windows error code (0 on success)
+ *===========================================================================*/
+HB_FUNC( HWG_ADDPRINTERFORM )
+{
+      void * hPrinterName = NULL;
+      void * hFormName = NULL;
+      HANDLE hPrinter = NULL;
+      PRINTER_DEFAULTS pd;
+      FORM_INFO_1 fi;
+      DWORD dwError = ERROR_INVALID_PARAMETER;
+
+      LPCTSTR lpPrinterName = HB_PARSTR( 1, &hPrinterName, NULL );
+      LPCTSTR lpFormName = HB_PARSTR( 2, &hFormName, NULL );
+
+      ZeroMemory( &pd, sizeof( pd ) );
+      ZeroMemory( &fi, sizeof( fi ) );
+
+      pd.DesiredAccess = PRINTER_ACCESS_ADMINISTER |
+      PRINTER_ACCESS_USE;
+
+      if( lpPrinterName && lpPrinterName[ 0 ] &&
+            lpFormName && lpFormName[ 0 ] &&
+            hb_parnd( 3 ) > 0 && hb_parnd( 4 ) > 0 )
+      {
+            if( OpenPrinter( ( LPTSTR ) lpPrinterName,
+                  &hPrinter, &pd ) )
+            {
+                  fi.Flags = FORM_USER;
+                  fi.pName = ( LPTSTR ) lpFormName;
+
+                  fi.Size.cx = ( LONG ) ( hb_parnd( 3 ) * 1000 + 0.5 );
+                  fi.Size.cy = ( LONG ) ( hb_parnd( 4 ) * 1000 + 0.5 );
+
+                  fi.ImageableArea.left = 0;
+                  fi.ImageableArea.top = 0;
+                  fi.ImageableArea.right = fi.Size.cx;
+                  fi.ImageableArea.bottom = fi.Size.cy;
+
+                  if( AddForm( hPrinter, 1, ( LPBYTE ) &fi ) )
+                        dwError = ERROR_SUCCESS;
+                  else
+                        dwError = GetLastError();
+
+                  ClosePrinter( hPrinter );
+            }
+            else
+                  dwError = GetLastError();
+      }
+
+      hb_strfree( hPrinterName );
+      hb_strfree( hFormName );
+
+      hb_retnl( ( LONG ) dwError );
+}
 
 /* ======================== EOF of wprint.c ============================= */

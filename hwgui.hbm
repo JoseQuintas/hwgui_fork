@@ -27,6 +27,8 @@
 {win}source/winapi/shellapi.c
 {win}source/winapi/window.c
 {win}source/winapi/wprint.c
+{win}source/winapi/wpdf.c
+{win}source/winapi/wprint.c
 {win}source/winapi/c_ipaddr.c
 {win}source/winapi/listbox.c
 {win}source/winapi/pager.c
@@ -68,6 +70,7 @@
 {win}source/winapi/hownbtn.prg
 {win}source/winapi/hpanel.prg
 {win}source/winapi/hprinter.prg
+{win}source/winapi/hprinterpdf.prg
 {win}source/winapi/hprogres.prg
 {win}source/winapi/hradio.prg
 {win}source/winapi/hpager.prg
