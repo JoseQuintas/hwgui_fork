@@ -5035,6 +5035,8 @@ static LRESULT CALLBACK hwg_DarkGroupProc( HWND hWnd, UINT message,
 #define HWG_SHAPESIZE_MIN       8
 #define HWG_SHAPESIZE_MAX      64
 
+#define HWG_CHECKSHAPE_PROP TEXT( "HWG_CHECKSHAPE" )
+
 #define HWG_CHECK_MAKEDATA( shape, size ) \
 ( ( DWORD_PTR ) ( shape ) | ( ( DWORD_PTR ) ( size ) << 8 ) )
 
@@ -5480,6 +5482,8 @@ static LRESULT CALLBACK hwg_CheckRadioProc(
 
             case WM_NCDESTROY:
             {
+                  RemoveProp( hWnd, HWG_CHECKSHAPE_PROP );
+
                   RemoveWindowSubclass( hWnd, hwg_CheckRadioProc,
                                         uIdSubclass );
 
@@ -5524,24 +5528,98 @@ static LRESULT CALLBACK hwg_CheckRadioProc(
       return lResult;
 }
 
+static BOOL hwg_UpdateCheckShape( HWND hWnd )
+{
+      DWORD_PTR dwData;
+      int nShape, nShapeSize;
+      LONG nType;
+      BOOL bDark;
+      BOOL bResult;
+
+      if( !hwg_IsCheckRadio( hWnd ) )
+            return FALSE;
+
+      bDark = hwg_should_apps_use_dark_mode();
+
+      dwData = ( DWORD_PTR ) GetProp( hWnd,
+                                      HWG_CHECKSHAPE_PROP );
+
+      if( dwData )
+      {
+            nShape = HWG_CHECK_GETSHAPE( dwData );
+            nShapeSize = HWG_CHECK_GETSIZE( dwData );
+      }
+      else
+      {
+            nShape = HWG_SHAPE_DEFAULT;
+            nShapeSize = HWG_SHAPESIZE_DEFAULT;
+      }
+
+      if( nShape == HWG_SHAPE_DEFAULT )
+      {
+            if( !bDark )
+            {
+                  RemoveWindowSubclass(
+                        hWnd, hwg_CheckRadioProc,
+                        HWG_CHECK_SUBCLASS_ID );
+
+                  SetWindowTheme( hWnd, NULL, NULL );
+
+                  InvalidateRect( hWnd, NULL, TRUE );
+
+                  return TRUE;
+            }
+
+            nType = GetWindowLong( hWnd, GWL_STYLE ) & 0x0F;
+
+            if( nType == BS_RADIOBUTTON ||
+                  nType == BS_AUTORADIOBUTTON )
+            {
+                  nShape = HWG_SHAPE_ROUND;
+            }
+            else
+            {
+                  nShape = HWG_SHAPE_SQUARE;
+            }
+      }
+
+      bResult = SetWindowSubclass(
+            hWnd, hwg_CheckRadioProc,
+            HWG_CHECK_SUBCLASS_ID,
+            HWG_CHECK_MAKEDATA( nShape, nShapeSize ) );
+
+      if( bResult )
+      {
+            InvalidateRect( hWnd, NULL, TRUE );
+      }
+
+      return bResult;
+}
 
 /*=============================================================================
- * HWG_SETCHECKSHAPE( hWnd, nShape ) --> lSuccess
+ * HWG_SETCHECKSHAPE( hWnd, nShape, [nShapeSize] ) --> lSuccess
  *
- * 0 = native Windows rendering
- * 1 = square
- * 2 = round
- * 3 = rounded square
+ * Indicator shapes:
+ *   0 = automatic (native in Light Mode, custom in Dark Mode)
+ *   1 = square
+ *   2 = round
+ *   3 = rounded square
+ *
+ * Indicator size:
+ *   Default: 15 logical pixels at 96 DPI.
+ *   Minimum: 8.
+ *   Maximum: 64.
+ *
+ * Preserves the current indicator size when omitted.
  *===========================================================================*/
-
-
-
 HB_FUNC( HWG_SETCHECKSHAPE )
 {
       HWND hWnd = ( HWND ) HB_PARHANDLE( 1 );
       int nShape = hb_parni( 2 );
       int nShapeSize = HWG_SHAPESIZE_DEFAULT;
-      BOOL bResult = FALSE;
+      DWORD_PTR dwData;
+      HANDLE hOldData;
+      BOOL bResult;
 
       if( !hwg_IsCheckRadio( hWnd ) ||
             !HB_ISNUM( 2 ) ||
@@ -5572,48 +5650,57 @@ HB_FUNC( HWG_SETCHECKSHAPE )
             }
       }
 
-      if( nShape == HWG_SHAPE_DEFAULT )
-      {
-            RemoveWindowSubclass(
-                  hWnd, hwg_CheckRadioProc,
-                  HWG_CHECK_SUBCLASS_ID );
+      hOldData = GetProp( hWnd, HWG_CHECKSHAPE_PROP );
 
-            bResult = TRUE;
-      }
-      else
+      /* Preserve the current indicator size when omitted. */
+
+      if( HB_ISNIL( 3 ) && hOldData )
       {
-            bResult = SetWindowSubclass(
-                  hWnd, hwg_CheckRadioProc,
-                  HWG_CHECK_SUBCLASS_ID,
-                  HWG_CHECK_MAKEDATA( nShape, nShapeSize ) );
+            nShapeSize = HWG_CHECK_GETSIZE(
+                  ( DWORD_PTR ) hOldData );
       }
 
-      if( bResult )
+      dwData = HWG_CHECK_MAKEDATA( nShape, nShapeSize );
+
+      if( !SetProp( hWnd, HWG_CHECKSHAPE_PROP,
+            ( HANDLE ) dwData ) )
       {
-            InvalidateRect( hWnd, NULL, TRUE );
+            hb_retl( FALSE );
+            return;
+      }
+
+      bResult = hwg_UpdateCheckShape( hWnd );
+
+      if( !bResult )
+      {
+            if( hOldData )
+            {
+                  SetProp( hWnd, HWG_CHECKSHAPE_PROP, hOldData );
+            }
+            else
+            {
+                  RemoveProp( hWnd, HWG_CHECKSHAPE_PROP );
+            }
       }
 
       hb_retl( bResult );
 }
 
+
 /*=============================================================================
  * HWG_DARKENCONTROL( hWnd )
  *   Applies dark rendering to a single control.
  *
- *   - Push buttons: untouched (HWGUI paints them with its own palette).
+ *   - Push buttons: HWGUI custom rendering.
  *
- *   - Check boxes, radio buttons and group boxes, in dark mode: the visual
- *     theme is REMOVED from the control (SetWindowTheme with empty strings).
- *     A themed BUTTON draws its text with the theme colour and ignores the
- *     SetTextColor() done in WM_CTLCOLORSTATIC / WM_CTLCOLORBTN, and it
- *     erases its background through the parent (a tab control paints it
- *     light).  Without the theme the control is drawn by classic GDI, which
- *     does honour the text colour and the background brush returned by
- *     onCtlColor() (hcwindow.prg), so these controls get light text on a
- *     dark background.  Group boxes additionally get hwg_DarkGroupProc() to
- *     replace the bright etched frame by a soft grey line.
+ *   - Group boxes: custom background and frame rendering.
  *
- *   - Everything else: "DarkMode_Explorer", as before.
+ *   - Check boxes and radio buttons: custom rendering in Dark Mode,
+ *     preserving explicitly configured indicator shapes and sizes.
+ *     Native rendering is restored in Light Mode when the default
+ *     indicator shape is selected.
+ *
+ *   - Everything else: DarkMode_Explorer.
  *===========================================================================*/
 HB_FUNC( HWG_DARKENCONTROL )
 {
@@ -5621,52 +5708,68 @@ HB_FUNC( HWG_DARKENCONTROL )
       TCHAR szClass[ 64 ];
       BOOL bDark = hwg_should_apps_use_dark_mode();
 
-      if( !hWnd )
+      if( !IsWindow( hWnd ) )
             return;
 
       szClass[ 0 ] = 0;
-      GetClassName( hWnd, szClass, HB_SIZEOFARRAY( szClass ) - 1 );
+
+      GetClassName( hWnd, szClass,
+                    HB_SIZEOFARRAY( szClass ) - 1 );
 
       if( lstrcmpi( szClass, TEXT( "Button" ) ) == 0 )
       {
             LONG lStyle = GetWindowLong( hWnd, GWL_STYLE ) & 0x0F;
 
-            /* Push buttons: HWGUI paints them with its own soft palette. */
-            if( lStyle == BS_PUSHBUTTON || lStyle == BS_DEFPUSHBUTTON )
-                  return;
+            /* Push buttons. */
 
-            /* GroupBoxes: always subclass them to override the grey background
-             * and prevent stripes in both Light and Dark modes. */
+            if( lStyle == BS_PUSHBUTTON ||
+                  lStyle == BS_DEFPUSHBUTTON )
+            {
+                  return;
+            }
+
+            /* Group boxes. */
+
             if( lStyle == BS_GROUPBOX )
             {
                   if( GetProp( hWnd, HWG_DARKGROUP_PROP ) == NULL )
                   {
-                        WNDPROC pOld = ( WNDPROC ) SetWindowLongPtr( hWnd, GWLP_WNDPROC,
-                                                                     ( LONG_PTR ) hwg_DarkGroupProc );
-                        SetProp( hWnd, HWG_DARKGROUP_PROP, ( HANDLE ) pOld );
+                        WNDPROC pOld = ( WNDPROC ) SetWindowLongPtr(
+                              hWnd, GWLP_WNDPROC,
+                              ( LONG_PTR ) hwg_DarkGroupProc );
+
+                        if( pOld )
+                        {
+                              SetProp( hWnd, HWG_DARKGROUP_PROP,
+                                       ( HANDLE ) pOld );
+                        }
                   }
+
                   InvalidateRect( hWnd, NULL, TRUE );
+
                   return;
             }
 
-            /* Check boxes and radio buttons: apply native drawing only in Dark Mode */
-            if( bDark && (
-                  lStyle == BS_CHECKBOX      || lStyle == BS_AUTOCHECKBOX  ||
-                  lStyle == BS_3STATE        || lStyle == BS_AUTO3STATE    ||
-                  lStyle == BS_RADIOBUTTON   || lStyle == BS_AUTORADIOBUTTON ) )
+            /* Check boxes and radio buttons. */
+
+            if( hwg_IsCheckRadio( hWnd ) )
             {
-                  SetWindowTheme( hWnd, L"", L"" );
-                  InvalidateRect( hWnd, NULL, TRUE );
+                  hwg_UpdateCheckShape( hWnd );
+
                   return;
             }
       }
 
-      /* For other controls, apply the DarkMode theme only if bDark is true */
+      /* Other controls. */
+
       if( bDark )
       {
             s_LoadDarkModeProcs();
+
             if( s_pfnAllowDarkModeForWindow )
+            {
                   s_pfnAllowDarkModeForWindow( hWnd, TRUE );
+            }
 
             SetWindowTheme( hWnd, L"DarkMode_Explorer", NULL );
       }

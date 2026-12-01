@@ -92,18 +92,33 @@ METHOD INIT() CLASS HControl
       IF ::tooltip != Nil
          hwg_Addtooltip( ::handle, ::tooltip )
       ENDIF
+
       IF ::oFont != Nil
          ::SetFont( ::oFont )
       ELSEIF ::oParent:oFont != Nil
          ::SetFont( ::oParent:oFont )
       ENDIF
+
       IF ::lHide
          hwg_Hidewindow( ::handle )
       ENDIF
+
       IF HB_ISBLOCK( ::bInit )
          Eval( ::bInit, Self )
       ENDIF
+
       ::lInit := .T.
+
+      /* Apply Dark Mode to newly initialized controls,
+       * including dynamically created controls and tab pages. */
+      IF hwg_ShouldAppsUseDarkMode() .AND. !Empty( ::handle )
+         IF ::ClassName() == "HCOMBOBOX"
+            hwg_DarkenComboBox( ::handle )
+         ELSE
+            hwg_DarkenControl( ::handle )
+         ENDIF
+      ENDIF
+
    ENDIF
 
    RETURN NIL

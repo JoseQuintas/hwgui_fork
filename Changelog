@@ -15,6 +15,28 @@
  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 */
 
+2026-11-30 Itamar Lins (itamarlins/at/gmail.com)
+  * source/winapi/control.c
+    ! Fixed default CheckBox and RadioButton indicator rendering
+      in Dark Mode.
+    + Automatically use square indicators for CheckBoxes and
+      round indicators for RadioButtons when SHAPE is omitted.
+    + Preserve explicitly configured indicator shapes and sizes.
+    * Preserve native Windows rendering for default indicators
+      in Light Mode.
+
+  * source/winapi/hcontrol.prg
+    + Apply Dark Mode during individual control initialization.
+    + Support dynamically created controls and controls initialized
+      within tab pages.
+    * Preserve special ComboBox dark theme handling.
+    * Avoid unnecessary recursive theme application during
+      individual control initialization.
+
+  * source/winapi/hcwindow.prg
+    * Updated comments to reflect custom CheckBox and RadioButton
+      rendering in Dark Mode.
+
 2026-11-30 21:47 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
   * include/guilib.ch
     + Added SHAPE and SHAPESIZE clauses to CHECKBOX, GET CHECKBOX

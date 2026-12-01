@@ -443,11 +443,11 @@ STATIC FUNCTION onCtlColor( oWnd, wParam, lParam )
          RETURN hwg_GetDarkBrush( 2 )
       ENDIF
 
-      /* Checkboxes, radio buttons and group boxes ignore
-       * WM_CTLCOLORBTN for their drawing, BUT for group boxes we
-       * still need to return a matching background brush so the
-       * frame cutout is dark.  The checkbox / radio square is
-       * themed via SetWindowTheme in HWG_DARKENCONTROL. */
+      /* Check boxes and radio buttons use custom indicator rendering
+       * in Dark Mode through HWG_DARKENCONTROL.
+       * Group boxes use custom frame rendering.
+       * Return matching background and text colors for these controls.
+      */
       IF oCtrl:className() == "HGROUP" .OR. ;
          oCtrl:className() == "HCHECKBUTTON" .OR. ;
          oCtrl:className() == "HRADIOBUTTON"
