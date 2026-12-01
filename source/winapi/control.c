@@ -2462,9 +2462,9 @@ LRESULT APIENTRY EditSubclassProc( HWND hWnd, UINT message,
       }
 
       if( pOld && pOld != ( WNDPROC ) EditSubclassProc )
-            return CallWindowProc( pOld, hWnd, message,
-                                   wParam, lParam );
-
+      {
+            return CallWindowProc( pOld, hWnd, message, wParam, lParam );
+      }
             return DefWindowProc( hWnd, message, wParam, lParam );
 }
 
@@ -5019,6 +5019,581 @@ static LRESULT CALLBACK hwg_DarkGroupProc( HWND hWnd, UINT message,
       }
 
       return CallWindowProc( pOld, hWnd, message, wParam, lParam );
+}
+
+
+/*=============================================================================
+ * Custom check box and radio button indicator shapes.
+ *===========================================================================*/
+
+#define HWG_SHAPE_DEFAULT   0
+#define HWG_SHAPE_SQUARE    1
+#define HWG_SHAPE_ROUND     2
+#define HWG_SHAPE_ROUNDED   3
+
+#define HWG_SHAPESIZE_DEFAULT  15
+#define HWG_SHAPESIZE_MIN       8
+#define HWG_SHAPESIZE_MAX      64
+
+#define HWG_CHECK_MAKEDATA( shape, size ) \
+( ( DWORD_PTR ) ( shape ) | ( ( DWORD_PTR ) ( size ) << 8 ) )
+
+#define HWG_CHECK_GETSHAPE( data ) \
+( ( int ) ( ( data ) & 0xFF ) )
+
+#define HWG_CHECK_GETSIZE( data ) \
+( ( int ) ( ( ( data ) >> 8 ) & 0xFF ) )
+#define HWG_CHECK_SUBCLASS_ID  0x48474353
+
+static BOOL hwg_IsCheckRadio( HWND hWnd )
+{
+      TCHAR szClass[ 32 ];
+      LONG nStyle;
+
+      if( !IsWindow( hWnd ) )
+            return FALSE;
+
+      if( !GetClassName( hWnd, szClass, HB_SIZEOFARRAY( szClass ) ) )
+            return FALSE;
+
+      if( lstrcmpi( szClass, TEXT( "BUTTON" ) ) != 0 )
+            return FALSE;
+
+      nStyle = GetWindowLong( hWnd, GWL_STYLE ) & 0x0F;
+
+      return nStyle == BS_CHECKBOX ||
+      nStyle == BS_AUTOCHECKBOX ||
+      nStyle == BS_3STATE ||
+      nStyle == BS_AUTO3STATE ||
+      nStyle == BS_RADIOBUTTON ||
+      nStyle == BS_AUTORADIOBUTTON;
+}
+
+static void hwg_DrawCheckShape( HDC hdc, RECT * rc, int nShape )
+{
+      switch( nShape )
+      {
+            case HWG_SHAPE_ROUND:
+                  Ellipse( hdc, rc->left, rc->top,
+                           rc->right, rc->bottom );
+                  break;
+
+            case HWG_SHAPE_ROUNDED:
+            {
+                  int nRadius = ( rc->right - rc->left ) / 2;
+
+                  RoundRect( hdc, rc->left, rc->top,
+                             rc->right, rc->bottom,
+                             nRadius, nRadius );
+                  break;
+            }
+
+            default:
+                  Rectangle( hdc, rc->left, rc->top,
+                             rc->right, rc->bottom );
+                  break;
+      }
+}
+
+/*=============================================================================
+ * Draw the native check/radio state using a custom indicator shape.
+ *===========================================================================*/
+
+static void hwg_PaintCheckRadio( HWND hWnd, HDC hdc, int nShape, int nShapeSize )
+{
+      RECT rc, rcCheck, rcText, rcFocus;
+      HFONT hFont;
+      HBRUSH hBg, hFill;
+      HPEN hPen, hMark;
+      HGDIOBJ hOldPen, hOldBrush;
+      COLORREF crBorder, crFill, crMark, crText;
+      BOOL bDark, bEnabled, bRadio, bPressed;
+      LONG nStyle, nType;
+      LRESULT nCheck, nState, nUIState;
+      int nSize, nGap, nSaved, nDpi, nLen;
+      UINT uFormat;
+      TCHAR * szText;
+
+      GetClientRect( hWnd, &rc );
+
+      if( rc.right <= 0 || rc.bottom <= 0 )
+            return;
+
+      nSaved = SaveDC( hdc );
+
+      if( !nSaved )
+            return;
+
+      nStyle = GetWindowLong( hWnd, GWL_STYLE );
+      nType  = nStyle & 0x0F;
+
+      bDark    = hwg_should_apps_use_dark_mode();
+      bEnabled = IsWindowEnabled( hWnd );
+      bRadio   = nType == BS_RADIOBUTTON ||
+      nType == BS_AUTORADIOBUTTON;
+
+      nCheck   = SendMessage( hWnd, BM_GETCHECK, 0, 0 );
+      nState   = SendMessage( hWnd, BM_GETSTATE, 0, 0 );
+      nUIState = SendMessage( hWnd, WM_QUERYUISTATE, 0, 0 );
+
+      bPressed = ( nState & BST_PUSHED ) != 0;
+
+      hFont = ( HFONT ) SendMessage( hWnd, WM_GETFONT, 0, 0 );
+
+      if( hFont )
+            SelectObject( hdc, hFont );
+
+      /* Background: reuse the existing HWGUI brush helpers. */
+
+      hBg = hwg_GetControlBrush( hWnd );
+
+      if( !hBg )
+            hBg = hwg_GetEffectiveBrush( hWnd );
+
+      /* Let the parent supply the control colors when available. */
+
+      crText = bDark ? RGB( 235, 235, 235 ) :
+      GetSysColor( COLOR_BTNTEXT );
+
+      SetTextColor( hdc, crText );
+
+      if( GetParent( hWnd ) )
+      {
+            HBRUSH hParentBrush;
+
+            hParentBrush = ( HBRUSH ) SendMessage(
+                  GetParent( hWnd ), WM_CTLCOLORSTATIC,
+                                                  ( WPARAM ) hdc, ( LPARAM ) hWnd );
+
+            if( hParentBrush )
+                  hBg = hParentBrush;
+
+            crText = GetTextColor( hdc );
+      }
+
+      if( hBg )
+            FillRect( hdc, &rc, hBg );
+
+      if( !bEnabled )
+            crText = bDark ? RGB( 130, 130, 130 ) :
+            GetSysColor( COLOR_GRAYTEXT );
+
+      /* Indicator size adjusted to the device DPI. */
+
+      nDpi = GetDeviceCaps( hdc, LOGPIXELSX );
+
+      if( nDpi <= 0 )
+            nDpi = 96;
+
+      nSize = MulDiv( nShapeSize, nDpi, 96 );
+      nGap  = MulDiv( 5, nDpi, 96 );
+
+      if( nSize > rc.bottom - 2 )
+            nSize = rc.bottom - 2;
+
+      if( nSize > rc.right - 2 )
+            nSize = rc.right - 2;
+
+      if( nSize < 5 )
+      {
+            RestoreDC( hdc, nSaved );
+            return;
+      }
+
+      rcCheck.left = 1;
+      rcCheck.top  = ( rc.bottom - nSize ) / 2;
+
+      if( ( nStyle & BS_VCENTER ) == BS_TOP )
+            rcCheck.top = 1;
+      else if( ( nStyle & BS_VCENTER ) == BS_BOTTOM )
+            rcCheck.top = rc.bottom - nSize - 1;
+
+      if( nStyle & BS_LEFTTEXT )
+            rcCheck.left = rc.right - nSize - 1;
+
+      rcCheck.right  = rcCheck.left + nSize;
+      rcCheck.bottom = rcCheck.top + nSize;
+
+      /* Indicator palette. */
+
+      if( bDark )
+      {
+            crBorder = RGB( 145, 145, 145 );
+            crFill   = RGB(  38,  38,  38 );
+            crMark   = RGB( 245, 245, 245 );
+
+            if( nCheck != BST_UNCHECKED )
+            {
+                  crBorder = RGB(  96, 180, 200 );
+                  crFill   = RGB(  35,  92, 105 );
+            }
+
+            if( bPressed )
+                  crFill = RGB( 65, 65, 65 );
+
+            if( !bEnabled )
+            {
+                  crBorder = RGB( 85, 85, 85 );
+                  crFill   = RGB( 45, 45, 45 );
+                  crMark   = RGB( 110, 110, 110 );
+            }
+      }
+      else
+      {
+            crBorder = GetSysColor( COLOR_3DSHADOW );
+            crFill   = GetSysColor( COLOR_WINDOW );
+            crMark   = GetSysColor( COLOR_BTNTEXT );
+
+            if( nCheck != BST_UNCHECKED )
+            {
+                  crBorder = GetSysColor( COLOR_HIGHLIGHT );
+                  crFill   = GetSysColor( COLOR_HIGHLIGHT );
+                  crMark   = GetSysColor( COLOR_HIGHLIGHTTEXT );
+            }
+
+            if( bPressed )
+            {
+                  crFill = GetSysColor( COLOR_3DFACE );
+                  crMark = GetSysColor( COLOR_BTNTEXT );
+            }
+
+            if( !bEnabled )
+            {
+                  crBorder = GetSysColor( COLOR_3DSHADOW );
+                  crFill   = GetSysColor( COLOR_3DFACE );
+                  crMark   = GetSysColor( COLOR_GRAYTEXT );
+            }
+      }
+
+      hPen  = CreatePen( PS_SOLID, 1, crBorder );
+      hFill = CreateSolidBrush( crFill );
+
+      if( hPen && hFill )
+      {
+            hOldPen   = SelectObject( hdc, hPen );
+            hOldBrush = SelectObject( hdc, hFill );
+
+            hwg_DrawCheckShape( hdc, &rcCheck, nShape );
+
+            SelectObject( hdc, hOldBrush );
+            SelectObject( hdc, hOldPen );
+      }
+
+      if( hFill )
+            DeleteObject( hFill );
+
+      if( hPen )
+            DeleteObject( hPen );
+
+      /* Checked or indeterminate state. */
+
+      if( nCheck != BST_UNCHECKED )
+      {
+            int x = rcCheck.left;
+            int y = rcCheck.top;
+            int s = nSize;
+
+            if( bRadio )
+            {
+                  RECT rcDot = rcCheck;
+                  HBRUSH hDot = CreateSolidBrush( crMark );
+
+                  if( hDot )
+                  {
+                        InflateRect( &rcDot, -( s / 4 ), -( s / 4 ) );
+
+                        hOldPen = SelectObject(
+                              hdc, GetStockObject( NULL_PEN ) );
+
+                        hOldBrush = SelectObject( hdc, hDot );
+
+                        hwg_DrawCheckShape( hdc, &rcDot, nShape );
+
+                        SelectObject( hdc, hOldBrush );
+                        SelectObject( hdc, hOldPen );
+
+                        DeleteObject( hDot );
+                  }
+            }
+            else
+            {
+                  int nPenWidth = MulDiv( nSize, 2, 15 );
+
+                  if( nPenWidth < 1 )
+                        nPenWidth = 1;
+
+                  hMark = CreatePen( PS_SOLID, nPenWidth, crMark );
+
+                  if( hMark )
+                  {
+                        hOldPen = SelectObject( hdc, hMark );
+
+                        if( nCheck == BST_INDETERMINATE )
+                        {
+                              MoveToEx( hdc, x + s / 4, y + s / 2, NULL );
+                              LineTo( hdc, x + s * 3 / 4, y + s / 2 );
+                        }
+                        else
+                        {
+                              MoveToEx( hdc, x + s / 5, y + s / 2, NULL );
+                              LineTo( hdc, x + s * 2 / 5, y + s * 7 / 10 );
+                              LineTo( hdc, x + s * 4 / 5, y + s * 3 / 10 );
+                        }
+
+                        SelectObject( hdc, hOldPen );
+                        DeleteObject( hMark );
+                  }
+            }
+      }
+
+      /* Caption. */
+
+      rcText = rc;
+
+      if( nStyle & BS_LEFTTEXT )
+            rcText.right = rcCheck.left - nGap;
+      else
+            rcText.left = rcCheck.right + nGap;
+
+      SetBkMode( hdc, TRANSPARENT );
+      SetTextColor( hdc, crText );
+
+      uFormat = DT_LEFT;
+
+      if( ( nStyle & BS_CENTER ) == BS_CENTER )
+            uFormat = DT_CENTER;
+      else if( ( nStyle & BS_CENTER ) == BS_RIGHT )
+            uFormat = DT_RIGHT;
+
+      if( nStyle & BS_MULTILINE )
+            uFormat |= DT_WORDBREAK;
+      else
+      {
+            uFormat |= DT_SINGLELINE;
+
+            if( ( nStyle & BS_VCENTER ) == BS_TOP )
+                  uFormat |= DT_TOP;
+            else if( ( nStyle & BS_VCENTER ) == BS_BOTTOM )
+                  uFormat |= DT_BOTTOM;
+            else
+                  uFormat |= DT_VCENTER;
+      }
+
+      if( nUIState & UISF_HIDEACCEL )
+            uFormat |= DT_HIDEPREFIX;
+
+      nLen = GetWindowTextLength( hWnd );
+
+      if( nLen > 0 )
+      {
+            szText = ( TCHAR * ) hb_xgrab(
+                  ( ( HB_SIZE ) nLen + 1 ) * sizeof( TCHAR ) );
+
+            nLen = GetWindowText( hWnd, szText, nLen + 1 );
+
+            DrawText( hdc, szText, nLen, &rcText, uFormat );
+
+            if( GetFocus() == hWnd &&
+                  !( nUIState & UISF_HIDEFOCUS ) )
+            {
+                  rcFocus = rcText;
+
+                  DrawText( hdc, szText, nLen, &rcFocus,
+                            ( uFormat & ~( DT_VCENTER | DT_BOTTOM ) ) |
+                            DT_CALCRECT );
+
+                  if( !( nStyle & BS_MULTILINE ) )
+                  {
+                        int nHeight = rcFocus.bottom - rcFocus.top;
+
+                        if( uFormat & DT_VCENTER )
+                              rcFocus.top = ( rc.bottom - nHeight ) / 2;
+                        else if( uFormat & DT_BOTTOM )
+                              rcFocus.top = rc.bottom - nHeight;
+
+                        rcFocus.bottom = rcFocus.top + nHeight;
+                  }
+
+                  InflateRect( &rcFocus, 1, 1 );
+                  DrawFocusRect( hdc, &rcFocus );
+            }
+
+            hb_xfree( szText );
+      }
+      else if( GetFocus() == hWnd &&
+            !( nUIState & UISF_HIDEFOCUS ) )
+      {
+            rcFocus = rcCheck;
+            InflateRect( &rcFocus, 1, 1 );
+            DrawFocusRect( hdc, &rcFocus );
+      }
+
+      RestoreDC( hdc, nSaved );
+}
+
+/*=============================================================================
+ * Subclass procedure: retain native BUTTON behavior.
+ *===========================================================================*/
+
+
+static LRESULT CALLBACK hwg_CheckRadioProc(
+      HWND hWnd, UINT message,
+      WPARAM wParam, LPARAM lParam,
+      UINT_PTR uIdSubclass, DWORD_PTR dwRefData )
+{
+      LRESULT lResult;
+
+      int nShape = HWG_CHECK_GETSHAPE( dwRefData );
+      int nShapeSize = HWG_CHECK_GETSIZE( dwRefData );
+
+      switch( message )
+      {
+            case WM_ERASEBKGND:
+                  return 1;
+
+            case WM_PAINT:
+            {
+                  PAINTSTRUCT ps;
+                  HDC hdc = BeginPaint( hWnd, &ps );
+
+                  if( hdc )
+                  {
+                        hwg_PaintCheckRadio( hWnd, hdc,
+                                             nShape, nShapeSize );
+                  }
+
+                  EndPaint( hWnd, &ps );
+
+                  return 0;
+            }
+
+            case WM_PRINTCLIENT:
+            {
+                  if( wParam )
+                  {
+                        hwg_PaintCheckRadio( hWnd, ( HDC ) wParam,
+                                             nShape, nShapeSize );
+                  }
+
+                  return 0;
+            }
+
+            case WM_NCDESTROY:
+            {
+                  RemoveWindowSubclass( hWnd, hwg_CheckRadioProc,
+                                        uIdSubclass );
+
+                  return DefSubclassProc( hWnd, message,
+                                          wParam, lParam );
+            }
+      }
+
+      lResult = DefSubclassProc( hWnd, message, wParam, lParam );
+
+      switch( message )
+      {
+            case BM_SETCHECK:
+            case BM_SETSTATE:
+            case BM_CLICK:
+            case WM_ENABLE:
+            case WM_SETFOCUS:
+            case WM_KILLFOCUS:
+            case WM_SETTEXT:
+            case WM_SETFONT:
+            case WM_LBUTTONDOWN:
+            case WM_LBUTTONUP:
+            case WM_LBUTTONDBLCLK:
+            case WM_KEYDOWN:
+            case WM_KEYUP:
+            case WM_CAPTURECHANGED:
+            case WM_CANCELMODE:
+            case WM_UPDATEUISTATE:
+            case WM_SYSCOLORCHANGE:
+            case WM_THEMECHANGED:
+            case WM_SIZE:
+            {
+                  if( IsWindow( hWnd ) )
+                  {
+                        InvalidateRect( hWnd, NULL, FALSE );
+                  }
+
+                  break;
+            }
+      }
+
+      return lResult;
+}
+
+
+/*=============================================================================
+ * HWG_SETCHECKSHAPE( hWnd, nShape ) --> lSuccess
+ *
+ * 0 = native Windows rendering
+ * 1 = square
+ * 2 = round
+ * 3 = rounded square
+ *===========================================================================*/
+
+
+
+HB_FUNC( HWG_SETCHECKSHAPE )
+{
+      HWND hWnd = ( HWND ) HB_PARHANDLE( 1 );
+      int nShape = hb_parni( 2 );
+      int nShapeSize = HWG_SHAPESIZE_DEFAULT;
+      BOOL bResult = FALSE;
+
+      if( !hwg_IsCheckRadio( hWnd ) ||
+            !HB_ISNUM( 2 ) ||
+            nShape < HWG_SHAPE_DEFAULT ||
+            nShape > HWG_SHAPE_ROUNDED ||
+            hb_parnd( 2 ) != ( double ) nShape )
+      {
+            hb_retl( FALSE );
+            return;
+      }
+
+      if( !HB_ISNIL( 3 ) )
+      {
+            if( !HB_ISNUM( 3 ) )
+            {
+                  hb_retl( FALSE );
+                  return;
+            }
+
+            nShapeSize = hb_parni( 3 );
+
+            if( nShapeSize < HWG_SHAPESIZE_MIN ||
+                  nShapeSize > HWG_SHAPESIZE_MAX ||
+                  hb_parnd( 3 ) != ( double ) nShapeSize )
+            {
+                  hb_retl( FALSE );
+                  return;
+            }
+      }
+
+      if( nShape == HWG_SHAPE_DEFAULT )
+      {
+            RemoveWindowSubclass(
+                  hWnd, hwg_CheckRadioProc,
+                  HWG_CHECK_SUBCLASS_ID );
+
+            bResult = TRUE;
+      }
+      else
+      {
+            bResult = SetWindowSubclass(
+                  hWnd, hwg_CheckRadioProc,
+                  HWG_CHECK_SUBCLASS_ID,
+                  HWG_CHECK_MAKEDATA( nShape, nShapeSize ) );
+      }
+
+      if( bResult )
+      {
+            InvalidateRect( hWnd, NULL, TRUE );
+      }
+
+      hb_retl( bResult );
 }
 
 /*=============================================================================

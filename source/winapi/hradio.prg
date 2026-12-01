@@ -1,3 +1,4 @@
+
 /*
  * $Id$
  *
@@ -24,7 +25,7 @@ CLASS HRadioGroup INHERIT HObject
       cCaption, oFont, bInit, bSize, tcolor, bColor )
    METHOD EndGroup( nSelected )
    METHOD Value( nValue ) SETGET
-   METHOD Refresh()   INLINE iif( ::bSetGet != Nil, ::Value := Eval(::bSetGet ), .T. )
+   METHOD Refresh() INLINE iif( ::bSetGet != Nil, ::Value := Eval(::bSetGet ), .T. )
 
 ENDCLASS
 
@@ -60,7 +61,7 @@ METHOD NewRg( oWndParent, nId, nStyle, vari, bSetGet, nLeft, nTop, nWidth, nHeig
 
    RETURN Self
 
-METHOD EndGroup( nSelected )  CLASS HRadioGroup
+METHOD EndGroup( nSelected ) CLASS HRadioGroup
 
    LOCAL nLen
 
@@ -106,22 +107,36 @@ METHOD Value( nValue ) CLASS HRadioGroup
 
    RETURN ::nValue
 
+
 CLASS HRadioButton INHERIT HControl
 
-   CLASS VAR winclass   INIT "BUTTON"
-   DATA  oGroup
-   DATA bClick
+   CLASS VAR winclass INIT "BUTTON"
 
-   METHOD New( oWndParent, nId, nStyle, nLeft, nTop, nWidth, nHeight, cCaption, oFont, ;
-      bInit, bSize, bPaint, bClick, ctooltip, tcolor, bcolor, lTransp )
+   DATA oGroup
+   DATA bClick
+   DATA nShape INIT HWG_SHAPE_DEFAULT
+   DATA nShapeSize INIT HWG_SHAPESIZE_DEFAULT
+
+   METHOD New( oWndParent, nId, nStyle, nLeft, nTop, ;
+      nWidth, nHeight, cCaption, oFont, ;
+      bInit, bSize, bPaint, bClick, ctooltip, ;
+      tcolor, bcolor, lTransp, nShape, nShapeSize )
+
    METHOD Activate()
-   METHOD Redefine( oWndParent, nId, oFont, bInit, bSize, bPaint, bClick, ctooltip, tcolor, bcolor )
+   METHOD Init()
+
+   METHOD Redefine( oWndParent, nId, oFont, ;
+      bInit, bSize, bPaint, bClick, ctooltip, ;
+      tcolor, bcolor, nShape, nShapeSize )
+
    METHOD Value( lValue ) SETGET
+   METHOD SetShape( nShape )
+   METHOD SetShapeSize( nShapeSize )
 
 ENDCLASS
 
 METHOD New( oWndParent, nId, nStyle, nLeft, nTop, nWidth, nHeight, cCaption, oFont, ;
-      bInit, bSize, bPaint, bClick, ctooltip, tcolor, bcolor, lTransp ) CLASS HRadioButton
+      bInit, bSize, bPaint, bClick, ctooltip, tcolor, bcolor, lTransp, nShape, nShapeSize ) CLASS HRadioButton
 
    ::oParent := iif( oWndParent == Nil, ::oDefaultParent, oWndParent )
    ::id      := iif( nId == Nil, ::NewId(), nId )
@@ -156,6 +171,10 @@ METHOD New( oWndParent, nId, nStyle, nLeft, nTop, nWidth, nHeight, cCaption, oFo
    ENDIF
 
    ::bClick := bClick
+
+   ::SetShapeSize( nShapeSize )
+   ::SetShape( nShape )
+
    ::Activate()
    ::oParent:AddControl( Self )
    IF bClick != Nil .AND. ( ::oGroup == Nil .OR. ::oGroup:bSetGet == Nil )
@@ -178,8 +197,26 @@ METHOD Activate() CLASS HRadioButton
 
    RETURN Nil
 
+
+METHOD Init() CLASS HRadioButton
+
+   IF !::lInit
+      ::Super:Init()
+
+      IF !Empty( ::handle ) .AND. ;
+         ::nShape != HWG_SHAPE_DEFAULT
+
+         hwg_SetCheckShape( ::handle, ;
+                            ::nShape, ::nShapeSize )
+      ENDIF
+   ENDIF
+
+   RETURN Nil
+
+
 /* Parameter lInit was removed a long time ago */
-METHOD Redefine( oWndParent, nId, oFont, bInit, bSize, bPaint, bClick, ctooltip, tcolor, bcolor ) CLASS HRadioButton
+METHOD Redefine( oWndParent, nId, oFont, bInit, bSize, bPaint, ;
+      bClick, ctooltip, tcolor, bcolor, nShape, nShapeSize ) CLASS HRadioButton
 
    ::oParent := iif( oWndParent == Nil, ::oDefaultParent, oWndParent )
    ::id      := nId
@@ -204,7 +241,12 @@ METHOD Redefine( oWndParent, nId, oFont, bInit, bSize, bPaint, bClick, ctooltip,
    ENDIF
 
    ::bClick := bClick
+
+   ::SetShapeSize( nShapeSize )
+   ::SetShape( nShape )
+
    ::oParent:AddControl( Self )
+
    IF bClick != Nil .AND. ( ::oGroup == Nil .OR. ::oGroup:bSetGet == Nil )
       ::oParent:AddEvent( 0, ::id, {|o,id| onClick(o,id)} )
    ENDIF
@@ -222,6 +264,50 @@ METHOD Value( lValue ) CLASS HRadioButton
    ENDIF
 
    RETURN ( hwg_Sendmessage( ::handle,BM_GETCHECK,0,0 ) == 1 )
+
+
+METHOD SetShape( nShape ) CLASS HRadioButton
+
+   IF ValType( nShape ) == "N"
+      IF nShape >= HWG_SHAPE_DEFAULT .AND. ;
+         nShape <= HWG_SHAPE_ROUNDED .AND. ;
+         nShape == Int( nShape )
+
+         IF Empty( ::handle )
+            ::nShape := nShape
+
+         ELSEIF hwg_SetCheckShape( ::handle, ;
+                    nShape, ::nShapeSize )
+
+            ::nShape := nShape
+         ENDIF
+      ENDIF
+   ENDIF
+
+   RETURN Self
+
+METHOD SetShapeSize( nShapeSize ) CLASS HRadioButton
+
+   IF ValType( nShapeSize ) == "N"
+      IF nShapeSize >= HWG_SHAPESIZE_MIN .AND. ;
+         nShapeSize <= HWG_SHAPESIZE_MAX .AND. ;
+         nShapeSize == Int( nShapeSize )
+
+         IF Empty( ::handle ) .OR. ;
+            ::nShape == HWG_SHAPE_DEFAULT
+
+            ::nShapeSize := nShapeSize
+
+         ELSEIF hwg_SetCheckShape( ::handle, ;
+                    ::nShape, nShapeSize )
+
+            ::nShapeSize := nShapeSize
+         ENDIF
+
+      ENDIF
+   ENDIF
+
+   RETURN Self
 
 STATIC FUNCTION __Valid( oCtrl )
 
@@ -244,3 +330,4 @@ STATIC FUNCTION onClick( oParent, id )
    ENDIF
 
    RETURN .T.
+

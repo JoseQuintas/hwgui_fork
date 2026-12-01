@@ -13,16 +13,21 @@
 
 CLASS HCheckButton INHERIT HControl
 
-   CLASS VAR winclass   INIT "BUTTON"
+   CLASS VAR winclass INIT "BUTTON"
    DATA bSetGet
    DATA lValue
    DATA bClick
+   DATA nShape INIT HWG_SHAPE_DEFAULT
+   DATA nShapeSize INIT HWG_SHAPESIZE_DEFAULT
 
    METHOD New( oWndParent, nId, vari, bSetGet, nStyle, nLeft, nTop, nWidth, nHeight, cCaption, oFont, ;
-      bInit, bSize, bPaint, bClick, ctooltip, tcolor, bcolor, bGFocus, lTransp, bLFocus )
+               bInit, bSize, bPaint, bClick, ctooltip, tcolor, bcolor, bGFocus, lTransp, bLFocus, nShape, nShapeSize )
    METHOD Activate()
-   METHOD Redefine( oWndParent, nId, vari, bSetGet, oFont, bInit, bSize, bPaint, bClick, ctooltip, tcolor, bcolor, bGFocus )
+   METHOD Redefine( oWndParent, nId, vari, bSetGet, oFont, bInit, bSize, bPaint, bClick, ctooltip, tcolor, bcolor,;
+                    bGFocus, nShape, nShapeSize )
    METHOD Init()
+   METHOD SetShape( nShape )
+   METHOD SetShapeSize( nShapeSize )
    METHOD Refresh()
    METHOD Disable()
    METHOD Enable()
@@ -33,7 +38,7 @@ CLASS HCheckButton INHERIT HControl
 ENDCLASS
 
 METHOD New( oWndParent, nId, vari, bSetGet, nStyle, nLeft, nTop, nWidth, nHeight, cCaption, oFont, ;
-      bInit, bSize, bPaint, bClick, ctooltip, tcolor, bcolor, bGFocus, lTransp, bLFocus ) CLASS HCheckButton
+      bInit, bSize, bPaint, bClick, ctooltip, tcolor, bcolor, bGFocus, lTransp, bLFocus, nShape, nShapeSize ) CLASS HCheckButton
 
    IF !Empty( lTransp )
       ::extStyle := WS_EX_TRANSPARENT
@@ -43,8 +48,11 @@ METHOD New( oWndParent, nId, vari, bSetGet, nStyle, nLeft, nTop, nWidth, nHeight
       bSize, bPaint, ctooltip, tcolor, bcolor )
 
    ::title   := cCaption
-   ::lValue   := iif( vari == Nil .OR. ValType( vari ) != "L", .F. , vari )
+   ::lValue  := iif( vari == Nil .OR. ValType( vari ) != "L", .F. , vari )
    ::bSetGet := bSetGet
+
+   ::SetShapeSize( nShapeSize )
+   ::SetShape( nShape )
 
    ::Activate()
 
@@ -86,7 +94,13 @@ METHOD Activate() CLASS HCheckButton
 
    RETURN Nil
 
-METHOD Redefine( oWndParent, nId, vari, bSetGet, oFont, bInit, bSize, bPaint, bClick, ctooltip, tcolor, bcolor, bGFocus ) CLASS HCheckButton
+
+METHOD Redefine( oWndParent, nId, vari, bSetGet, oFont, ;
+      bInit, bSize, bPaint, bClick, ctooltip, tcolor, ;
+      bcolor, bGFocus, nShape, nShapeSize ) CLASS HCheckButton
+
+   ::SetShapeSize( nShapeSize )
+   ::SetShape( nShape )
 
    ::Super:New( oWndParent, nId, 0, 0, 0, 0, 0, oFont, bInit, ;
       bSize, bPaint, ctooltip, tcolor, bcolor )
@@ -95,20 +109,31 @@ METHOD Redefine( oWndParent, nId, vari, bSetGet, oFont, bInit, bSize, bPaint, bC
    ::bSetGet := bSetGet
 
    ::bClick := bClick
-   ::bGetFocus  := bGFocus
-   ::oParent:AddEvent( BN_CLICKED, ::id, { |o, id|__Valid( o:FindControl(id ) ) } )
+   ::bGetFocus := bGFocus
+
+   ::oParent:AddEvent( BN_CLICKED, ::id, ;
+      { |o, id|__Valid( o:FindControl(id) ) } )
+
    IF bGFocus != Nil
-      ::oParent:AddEvent( BN_SETFOCUS, ::id, { |o, id|__When( o:FindControl(id ) ) } )
+      ::oParent:AddEvent( BN_SETFOCUS, ::id, ;
+         { |o, id|__When( o:FindControl(id) ) } )
    ENDIF
 
    RETURN Self
+
 
 METHOD Init() CLASS HCheckButton
 
    IF !::lInit
       ::Super:Init()
+
       IF ::lValue
          hwg_Sendmessage( ::handle, BM_SETCHECK, 1, 0 )
+      ENDIF
+
+      IF ::nShape != HWG_SHAPE_DEFAULT
+         hwg_SetCheckShape( ::handle, ;
+                            ::nShape, ::nShapeSize )
       ENDIF
    ENDIF
 
@@ -205,3 +230,47 @@ STATIC FUNCTION __When( oCtrl )
    ENDIF
 
    RETURN .T.
+
+
+METHOD SetShape( nShape ) CLASS HCheckButton
+
+   IF ValType( nShape ) == "N"
+      IF nShape >= HWG_SHAPE_DEFAULT .AND. ;
+         nShape <= HWG_SHAPE_ROUNDED .AND. ;
+         nShape == Int( nShape )
+
+         IF Empty( ::handle )
+            ::nShape := nShape
+
+         ELSEIF hwg_SetCheckShape( ::handle, ;
+                    nShape, ::nShapeSize )
+
+            ::nShape := nShape
+         ENDIF
+      ENDIF
+   ENDIF
+
+   RETURN Self
+
+METHOD SetShapeSize( nShapeSize ) CLASS HCheckButton
+
+   IF ValType( nShapeSize ) == "N"
+      IF nShapeSize >= HWG_SHAPESIZE_MIN .AND. ;
+         nShapeSize <= HWG_SHAPESIZE_MAX .AND. ;
+         nShapeSize == Int( nShapeSize )
+
+         IF Empty( ::handle ) .OR. ;
+            ::nShape == HWG_SHAPE_DEFAULT
+
+            ::nShapeSize := nShapeSize
+
+         ELSEIF hwg_SetCheckShape( ::handle, ;
+                    ::nShape, nShapeSize )
+
+            ::nShapeSize := nShapeSize
+         ENDIF
+
+      ENDIF
+   ENDIF
+
+   RETURN Self

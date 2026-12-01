@@ -99,6 +99,16 @@
 #define HWG_APPMODE_FORCEDARK   2
 #define HWG_APPMODE_FORCELIGHT  3
 
+/* CheckButton and RadioButton */
+#define HWG_SHAPE_DEFAULT   0
+#define HWG_SHAPE_SQUARE    1
+#define HWG_SHAPE_ROUND     2
+#define HWG_SHAPE_ROUNDED   3
+
+#define HWG_SHAPESIZE_DEFAULT  15
+#define HWG_SHAPESIZE_MIN       8
+#define HWG_SHAPESIZE_MAX      64
+
 /* HPanel auto-collapse default interval, in milliseconds. */
 #define HWG_PANEL_GRACE_MS   800
 
@@ -685,9 +695,12 @@
             [ STYLE <nStyle> ]         ;
             [ FONT <oFont> ]           ;
             [ TOOLTIP <ctoolt> ]       ;
+            [ SHAPE <nShape> ] ;
+            [ SHAPESIZE <nShapeSize> ] ;
           => ;
     [<oCheck> := ] HCheckButton():New( <oWnd>,<nId>,<lInit>,,<nStyle>,<x>,<y>, ;
-         <width>,<height>,<caption>,<oFont>,<bInit>,<bSize>,<bDraw>,<bClick>,<ctoolt>,<color>,<bcolor>,<bGfocus>,<.lTransp.>,<bLfocus> );
+         <width>,<height>,<caption>,<oFont>,<bInit>,<bSize>,<bDraw>,<bClick>,<ctoolt>,<color>,<bcolor>,;
+         <bGfocus>,<.lTransp.>,<bLfocus>,<nShape>, <nShapeSize> );
     [; hwg_SetCtrlName( <oCheck>,<(oCheck)> )]
 
 #xcommand REDEFINE CHECKBOX [ <oCheck> ] ;
@@ -702,9 +715,11 @@
             [ ON CLICK <bClick> ]      ;
             [ FONT <oFont> ]           ;
             [ TOOLTIP <ctoolt> ]       ;
+            [ SHAPE <nShape> ] ;
+            [ SHAPESIZE <nShapeSize> ] ;
           => ;
     [<oCheck> := ] HCheckButton():Redefine( <oWnd>,<nId>,<lInit>,,<oFont>, ;
-          <bInit>,<bSize>,<bDraw>,<bClick>,<ctoolt>,<color>,<bcolor> );
+          <bInit>,<bSize>,<bDraw>,<bClick>,<ctoolt>,<color>,<bcolor>,,<nShape>, <nShapeSize> );
     [; hwg_SetCtrlName( <oCheck>,<(oCheck)> )]
 
 
@@ -746,9 +761,12 @@
             [ FONT <oFont> ]           ;
             [ TOOLTIP <ctoolt> ]       ;
             [<lTransp: TRANSPARENT>]   ;
+            [ SHAPE <nShape> ] ;
+            [ SHAPESIZE <nShapeSize> ] ;
           => ;
     [<oRadio> := ] HRadioButton():New( <oWnd>,<nId>,<nStyle>,<x>,<y>, ;
-         <width>,<height>,<caption>,<oFont>,<bInit>,<bSize>,<bDraw>,<bClick>,<ctoolt>,<color>,<bcolor>,<.lTransp.> );
+         <width>,<height>,<caption>,<oFont>,<bInit>,<bSize>,<bDraw>,<bClick>,<ctoolt>,<color>,<bcolor>, ;
+         <.lTransp.>,<nShape>,<nShapeSize> );
     [; hwg_SetCtrlName( <oRadio>,<(oRadio)> )]
 
 #xcommand REDEFINE RADIOBUTTON [ <oRadio> ] ;
@@ -762,9 +780,11 @@
             [ ON CLICK <bClick> ]      ;
             [ FONT <oFont> ]           ;
             [ TOOLTIP <ctoolt> ]       ;
+            [ SHAPE <nShape> ] ;
+            [ SHAPESIZE <nShapeSize> ] ;
           => ;
     [<oRadio> := ] HRadioButton():Redefine( <oWnd>,<nId>,<oFont>,<bInit>,<bSize>, ;
-          <bDraw>,<bClick>,<ctoolt>,<color>,<bcolor> );
+          <bDraw>,<bClick>,<ctoolt>,<color>,<bcolor>,<nShape>, <nShapeSize> );
     [; hwg_SetCtrlName( <oRadio>,<(oRadio)> )]
 
 
@@ -1304,11 +1324,13 @@
             [ ON INIT <bInit> ]        ;
             [ ON SIZE <bSize> ]        ;
             [ ON LOSTFOCUS <bLfocus> ] ;
+            [ SHAPE <nShape> ] ;
+            [ SHAPESIZE <nShapeSize> ] ;
           => ;
     [<oCheck> := ] HCheckButton():New( <oWnd>,<nId>,<vari>,              ;
                     {|v|Iif(v==Nil,<vari>,<vari>:=v)},                   ;
                     <nStyle>,<x>,<y>,<width>,<height>,<caption>,<oFont>, ;
-                    <bInit>,<bSize>,,<bClick>,<ctoolt>,<color>,<bcolor>,<bWhen>,<.lTransp.>,<bLfocus> );
+                    <bInit>,<bSize>,,<bClick>,<ctoolt>,<color>,<bcolor>,<bWhen>,<.lTransp.>,<bLfocus>,<nShape>,<nShapeSize> );
     [; hwg_SetCtrlName( <oCheck>,<(oCheck)> )]
 
 #xcommand REDEFINE GET CHECKBOX [ <oCheck> VAR ] <vari>  ;
@@ -1320,10 +1342,12 @@
             [ FONT <oFont> ]           ;
             [ TOOLTIP <ctoolt> ]       ;
             [ WHEN <bWhen> ]           ;
+            [ SHAPE <nShape> ] ;
+            [ SHAPESIZE <nShapeSize> ] ;
           => ;
     [<oCheck> := ] HCheckButton():Redefine( <oWnd>,<nId>,<vari>, ;
                     {|v|Iif(v==Nil,<vari>,<vari>:=v)},           ;
-                    <oFont>,,,,<bClick>,<ctoolt>,<color>,<bcolor>,<bWhen> );
+                    <oFont>,,,,<bClick>,<ctoolt>,<color>,<bcolor>,<bWhen>,<nShape>,<nShapeSize> );
     [; hwg_SetCtrlName( <oCheck>,<(oCheck)> )]
 
 #xcommand @ <x>,<y> GET COMBOBOX [ <oCombo> VAR ] <vari> ;
