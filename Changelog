@@ -15,6 +15,30 @@
  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 */
 
+2026-12-01 23:25 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
+  * source/winapi/misc.c
+    + Added hwg_GetUILanguage() to retrieve the primary
+      language identifier of the Windows user interface.
+
+  * source/winapi/hcontrol.prg
+    + Added hwg_GetSystemLang(), a generic function
+      to identify the Windows user interface language.
+      English is used as the fallback language.
+
+  * source/winapi/hprinter.prg
+    + Added automatic language selection for print preview.
+    + Added hwg_HPrinter_LangArray() with centralized
+      translations using a hash.
+      Supported languages: Brazilian Portuguese, English,
+      Russian, French, Spanish and Esperanto.
+    + Added optional language parameter to DefaultLang().
+    + Added UTF-8 translation string conversion to the
+      application's active Harbour codepage, preserving
+      existing application locale settings.
+    + Improved custom preview title handling.
+      Compatibility with existing user-defined language
+      arrays and hwg_HPrinter_LangArray_EN() is preserved.
+
 2026-12-01 22:45 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
   * source/winapi/hprinter.prg
     + Added optional parameters nWidth, nHeight and
