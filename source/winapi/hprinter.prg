@@ -872,9 +872,15 @@ FUNCTION hwg_HPrinter_LangArray_EN()
 
    oDlg:brush:Release()
    oFont:Release()
-   IF !::lUseMeta
-      ::ReleaseRes()
-   ENDIF
+
+   /*Fixed premature release of report resources
+     when closing the print preview.
+     Report resources are now preserved for subsequent
+     PDF export, printing or preview operations. */
+
+   //IF !::lUseMeta
+   //   ::ReleaseRes()
+   //ENDIF
 
    RETURN Nil
 
