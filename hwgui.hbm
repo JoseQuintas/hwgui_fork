@@ -29,6 +29,7 @@
 {win}source/winapi/wprint.c
 {win}source/winapi/wpdf.c
 {win}source/winapi/wprint.c
+{win}source/winapi/wicons.c
 {win}source/winapi/c_ipaddr.c
 {win}source/winapi/listbox.c
 {win}source/winapi/pager.c

@@ -1268,10 +1268,10 @@ METHOD End() CLASS HBoard
 
    RETURN Nil
 
-/* Returns the language of the Windows user interface. */
 FUNCTION hwg_GetSystemLang()
 
    LOCAL hLang := { ;
+       7 => "de", ;
        9 => "en", ;
       10 => "es", ;
       12 => "fr", ;

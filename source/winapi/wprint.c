@@ -23,15 +23,118 @@
 
 /*=============================================================================
  * HWG_OPENPRINTER()
- * Opens a printer device context by name
+ * Opens a printer device context by name.
+ *
  * Param 1: Printer name
+ * Param 2: Optional paper width in millimeters
+ * Param 3: Optional paper length in millimeters
+ * Param 4: Optional orientation (1 = Portrait, 2 = Landscape)
+ *
  * Returns: Printer DC handle
  *===========================================================================*/
+
 HB_FUNC( HWG_OPENPRINTER )
 {
-   void *hText;
-   HB_RETHANDLE( CreateDC( NULL, HB_PARSTR( 1, &hText, NULL ), NULL, NULL ) );
-   hb_strfree( hText );
+      void *hText;
+      LPCTSTR lpPrinterName = HB_PARSTR( 1, &hText, NULL );
+
+      HDC hDC = NULL;
+      HANDLE hPrinter = NULL;
+      DEVMODE *pDevMode;
+      LONG nSize;
+
+      double nWidth = hb_parnd( 2 );
+      double nHeight = hb_parnd( 3 );
+
+      int nOrient = hb_parni( 4 );
+
+      if( lpPrinterName && lpPrinterName[0] )
+      {
+            if( hb_pcount() == 1 )
+            {
+                  /*
+                   * Preserve the original behavior.
+                   */
+
+                  hDC = CreateDC( NULL, lpPrinterName, NULL, NULL );
+            }
+            else if( OpenPrinter( ( LPTSTR ) lpPrinterName,
+                  &hPrinter, NULL ) )
+            {
+                  nSize = DocumentProperties(
+                        NULL, hPrinter,
+                        ( LPTSTR ) lpPrinterName,
+                                             NULL, NULL, 0 );
+
+                  if( nSize > 0 )
+                  {
+                        pDevMode = ( DEVMODE * ) hb_xgrab( nSize );
+
+                        if( DocumentProperties(
+                              NULL, hPrinter,
+                              ( LPTSTR ) lpPrinterName,
+                                               pDevMode, NULL,
+                                               DM_OUT_BUFFER ) == IDOK )
+                        {
+                              if( nWidth > 0 && nHeight > 0 &&
+                                    nWidth <= 3276.7 &&
+                                    nHeight <= 3276.7 )
+                              {
+                                    /*
+                                     * Custom paper dimensions.
+                                     * DEVMODE uses tenths of a millimeter.
+                                     */
+
+                                    pDevMode->dmFields &= ~DM_FORMNAME;
+
+                                    pDevMode->dmFields |=
+                                    DM_PAPERSIZE |
+                                    DM_PAPERWIDTH |
+                                    DM_PAPERLENGTH;
+
+                                    pDevMode->dmPaperSize = DMPAPER_USER;
+
+                                    pDevMode->dmPaperWidth =
+                                    ( short ) ( nWidth * 10.0 + 0.5 );
+
+                                    pDevMode->dmPaperLength =
+                                    ( short ) ( nHeight * 10.0 + 0.5 );
+                              }
+
+                              if( nOrient == DMORIENT_PORTRAIT ||
+                                    nOrient == DMORIENT_LANDSCAPE )
+                              {
+                                    pDevMode->dmFields |= DM_ORIENTATION;
+                                    pDevMode->dmOrientation = ( short ) nOrient;
+                              }
+
+                              /*
+                               * Validate the requested settings
+                               * using the printer driver.
+                               */
+
+                              if( DocumentProperties(
+                                    NULL, hPrinter,
+                                    ( LPTSTR ) lpPrinterName,
+                                                     pDevMode, pDevMode,
+                                                     DM_IN_BUFFER | DM_OUT_BUFFER ) == IDOK )
+                              {
+                                    hDC = CreateDC(
+                                          NULL, lpPrinterName,
+                                          NULL, pDevMode );
+                              }
+                        }
+
+                        hb_xfree( pDevMode );
+                  }
+
+                  ClosePrinter( hPrinter );
+            }
+      }
+
+      hb_strfree( hText );
+
+      HB_RETHANDLE( hDC );
 }
 
 /*=============================================================================

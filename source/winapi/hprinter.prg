@@ -111,7 +111,7 @@ STATIC crlf := e"\r\n"
    METHOD Line( x1, y1, x2, y2, oPen )
    METHOD Say( cString, x1, y1, x2, y2, nOpt, oFont, nTextColor, nBkColor )
    METHOD Bitmap( x1, y1, x2, y2, nOpt, hBitmap, cImageName )
-   METHOD Preview( cTitle, aBitmaps, aTooltips, aBootUser, nWidth, nHeight, lMaximized )
+   METHOD Preview( cTitle, aBitmaps, aTooltips, aBootUser, nWidth, nHeight, lMaximized, nButtonMode )
    METHOD PaintDoc( oWnd )
    METHOD PrintDoc( nPage, cPrinter )
    METHOD ChangePage( oCanvas, oSayPage, n, nPage ) HIDDEN   
@@ -132,6 +132,29 @@ FUNCTION hwg_HPrinter_LangArray_EN()
 FUNCTION hwg_HPrinter_LangArray( cLang )
 
    LOCAL hLang := {=>}, aTexts
+
+   hLang["de"] := { ;
+      "Vorschau schließen", ;
+      "Datei drucken", ;
+      "Erste Seite", ;
+      "Nächste Seite", ;
+      "Vorherige Seite", ;
+      "Letzte Seite", ;
+      "Verkleinern", ;
+      "Vergrößern", ;
+      "Druckoptionen", ;
+      "Druckvorschau", ;
+      "Drucken", ;
+      "Beenden", ;
+      "Optionen", ;
+      "Benutzerdefinierte Schaltfläche", ;
+      "Benutzerdefinierte Schaltfläche", ;
+      "Alle", ;
+      "Aktuelle Seite", ;
+      "Seiten", ;
+      "Drucken", ;
+      "Abbrechen", ;
+      "Seitenbereich eingeben" }
 
    hLang["en"] := { ;
       "Exit Preview", ;
@@ -794,7 +817,7 @@ METHOD ReleaseMeta() CLASS HPrinter
 
    RETURN Nil
 
-METHOD Preview( cTitle, aBitmaps, aTooltips, aBootUser, nWidth, nHeight, lMaximized ) CLASS HPrinter
+METHOD Preview( cTitle, aBitmaps, aTooltips, aBootUser, nWidth, nHeight, lMaximized, nButtonMode ) CLASS HPrinter
 
 /*
 aBootUser[ 1 ] : oBtn:bClick
@@ -807,13 +830,20 @@ Default language array: hwg_HPrinter_LangArray()
 
    LOCAL cmExit, cmPrint, cmDialog, cmTitle
    LOCAL oDlg, oToolBar, oSayPage, oBtn, oCanvas, i, aPage
-   LOCAL oFont := HFont():Add( "Times New Roman", 0, -13, 700 )
+   LOCAL oFont := HFont():Add( "Segoe UI", 0, -13, 400 )
    LOCAL lTransp := ( aBitmaps != Nil .AND. Len( aBitmaps ) > 9 .AND. aBitmaps[ 10 ] != Nil .AND. aBitmaps[ 10 ] )
+   LOCAL nToolWidth, hDC, hOldFont, cCaption
 
    DEFAULT nWidth TO hwg_Getdesktopwidth()
    DEFAULT nHeight TO hwg_Getdesktopheight()
    DEFAULT lMaximized TO .T.
    DEFAULT aTooltips TO ::aLangTexts
+   DEFAULT nButtonMode TO HWG_PREVIEW_MIXED
+
+   IF AScan( { HWG_PREVIEW_TEXT, HWG_PREVIEW_ICONS, ;
+               HWG_PREVIEW_MIXED }, nButtonMode ) == 0
+      nButtonMode := HWG_PREVIEW_MIXED
+   ENDIF
 
    aPage := Array( Len( ::aPages ) )
    FOR i := 1 TO Len( aPage )
@@ -832,6 +862,23 @@ Default language array: hwg_HPrinter_LangArray()
 
    DEFAULT cTitle TO cmTitle
 
+      nToolWidth := 88
+
+   IF nButtonMode == HWG_PREVIEW_MIXED
+
+      hDC := hwg_Getdc( hwg_Getactivewindow() )
+      hOldFont := hwg_Selectobject( hDC, oFont:handle )
+
+      FOR EACH cCaption IN { cmExit, cmPrint, cmDialog }
+         nToolWidth := Max( nToolWidth, ;
+            hwg_Gettextsize( hDC, cCaption )[1] + 42 )
+      NEXT
+
+      hwg_Selectobject( hDC, hOldFont )
+      hwg_Releasedc( hwg_Getactivewindow(), hDC )
+
+   ENDIF
+
    ::nZoom := 0
    ::nCurrPage := 1
 
@@ -845,7 +892,7 @@ Default language array: hwg_HPrinter_LangArray()
    oDlg:bScroll := { | oWnd, msg, wParam, lParam | HB_SYMBOL_UNUSED( oWnd ), ::ResizePreviewDlg( oCanvas, , msg, wParam, lParam ) }
    oDlg:brush := HBrush():Add( 11316396 )
 
-   @ 0, 0 PANEL oToolBar SIZE 88, oDlg:nHeight
+   @ 0, 0 PANEL oToolBar SIZE nToolWidth, oDlg:nHeight
 
    // Canvas should fill ALL the available space
    @ oToolBar:nWidth, 0 PANEL oCanvas ;
@@ -862,99 +909,111 @@ Default language array: hwg_HPrinter_LangArray()
    // I need it to have the correct side-effect to avoid flickering !!!
    oCanvas:brush := 0
 
-   @ 3, 2 OWNERBUTTON oBtn OF oToolBar ON CLICK { || hwg_EndDialog() } ;
-      SIZE oToolBar:nWidth - 6, 24 TEXT cmExit FONT oFont              ;  && "Exit"
-      TOOLTIP Iif( aTooltips != Nil, aTooltips[ 1 ], "Exit Preview" )
-   IF aBitmaps != Nil .AND. Len( aBitmaps ) > 1 .AND. aBitmaps[ 2 ] != Nil
-      oBtn:oBitmap  := Iif( aBitmaps[ 1 ], HBitmap():AddResource( aBitmaps[ 2 ] ), HBitmap():AddFile( aBitmaps[ 2 ] ) )
-      oBtn:title    := Nil
-      oBtn:lTransp := lTransp
-   ENDIF
+   // Exit
+   @ 3, 2 OWNERBUTTON oBtn OF oToolBar ;
+      ON CLICK { || hwg_EndDialog() } ;
+      SIZE oToolBar:nWidth - 6, 24 ;
+      TEXT cmExit FONT oFont ;
+      TOOLTIP aTooltips[1]
+
+   PreviewButton( oBtn, aBitmaps, 2, lTransp, ;
+                  HWG_ICON_EXIT, nButtonMode, .T. )
 
    @ 1, 31 LINE LENGTH oToolBar:nWidth - 1
 
-  IF ::lprbutton
-   @ 3, 36 OWNERBUTTON oBtn OF oToolBar ON CLICK { || ::PrintDoc() } ;
-      SIZE oToolBar:nWidth - 6, 24 TEXT cmPrint FONT oFont           ;  && "Print"
-      TOOLTIP Iif( aTooltips != Nil, aTooltips[ 2 ], "Print file" )
-  ENDIF
+   // Print
+   IF ::lprbutton
 
+      @ 3, 36 OWNERBUTTON oBtn OF oToolBar ;
+         ON CLICK { || ::PrintDoc() } ;
+         SIZE oToolBar:nWidth - 6, 24 ;
+         TEXT cmPrint FONT oFont ;
+         TOOLTIP aTooltips[2]
 
-   IF aBitmaps != Nil .AND. Len( aBitmaps ) > 2 .AND. aBitmaps[ 3 ] != Nil
-      oBtn:oBitmap := Iif( aBitmaps[ 1 ], HBitmap():AddResource( aBitmaps[ 3 ] ), HBitmap():AddFile( aBitmaps[ 3 ] ) )
-      oBtn:title   := Nil
-      oBtn:lTransp := lTransp
+      PreviewButton( oBtn, aBitmaps, 3, lTransp, ;
+                     HWG_ICON_PRINT, nButtonMode, .T. )
+
    ENDIF
 
-   @ 3, 66 OWNERBUTTON oBtn OF oToolBar ON CLICK { || ::PrintDlg(aTooltips) } ;
-      SIZE oToolBar:nWidth - 6, 24 TEXT cmDialog FONT oFont          ;  && "Dialog"
-      TOOLTIP Iif( aTooltips!=Nil .AND. Len(aTooltips)>8, aTooltips[ 9 ], "Print dialog" )
-   IF aBitmaps != Nil .AND. Len( aBitmaps ) > 8 .AND. aBitmaps[ 9 ] != Nil
-      oBtn:oBitmap := Iif( aBitmaps[ 1 ], HBitmap():AddResource( aBitmaps[ 9 ] ), HBitmap():AddFile( aBitmaps[ 9 ] ) )
-      oBtn:title   := Nil
-      oBtn:lTransp := lTransp
-   ENDIF
+   // Print options
+   @ 3, 66 OWNERBUTTON oBtn OF oToolBar ;
+      ON CLICK { || ::PrintDlg( aTooltips ) } ;
+      SIZE oToolBar:nWidth - 6, 24 ;
+      TEXT cmDialog FONT oFont ;
+      TOOLTIP aTooltips[9]
 
-   @ 3, 92 COMBOBOX oSayPage ITEMS aPage of oToolBar ;
-      SIZE oToolBar:nWidth - 6, 24 COLOR "fff000" backcolor 12507070 DISPLAYCOUNT 4;
-      ON CHANGE { || ::ChangePage( oCanvas, oSayPage, , oSayPage:GetValue() ) } STYLE WS_VSCROLL
+   PreviewButton( oBtn, aBitmaps, 9, lTransp, ;
+                  HWG_ICON_SETTINGS, nButtonMode, .T. )
 
+   // Page selector
+   @ 3, 92 COMBOBOX oSayPage ITEMS aPage OF oToolBar ;
+      SIZE oToolBar:nWidth - 6, 24 ;
+      COLOR "fff000" BACKCOLOR 12507070 DISPLAYCOUNT 4 ;
+      ON CHANGE { || ::ChangePage( oCanvas, oSayPage, , ;
+                                   oSayPage:GetValue() ) } ;
+      STYLE WS_VSCROLL
 
-   @ 3, 116 OWNERBUTTON oBtn OF oToolBar ON CLICK { || ::ChangePage( oCanvas, oSayPage, 0 ) } ;
-      SIZE oToolBar:nWidth - 6, 24 TEXT "|<<" FONT oFont                 ;
-      TOOLTIP Iif( aTooltips != Nil, aTooltips[ 3 ], "First page" )
-   IF aBitmaps != Nil .AND. Len( aBitmaps ) > 3 .AND. aBitmaps[ 4 ] != Nil
-      oBtn:oBitmap := Iif( aBitmaps[ 1 ], HBitmap():AddResource( aBitmaps[ 4 ] ), HBitmap():AddFile( aBitmaps[ 4 ] ) )
-      oBtn:title   := Nil
-      oBtn:lTransp := lTransp
-   ENDIF
+   // First page
+   @ 3, 116 OWNERBUTTON oBtn OF oToolBar ;
+      ON CLICK { || ::ChangePage( oCanvas, oSayPage, 0 ) } ;
+      SIZE oToolBar:nWidth - 6, 24 ;
+      TEXT "|<<" FONT oFont ;
+      TOOLTIP aTooltips[3]
 
-   @ 3, 140 OWNERBUTTON oBtn OF oToolBar ON CLICK { || ::ChangePage( oCanvas, oSayPage, 1 ) } ;
-      SIZE oToolBar:nWidth - 6, 24 TEXT ">" FONT oFont                  ;
-      TOOLTIP Iif( aTooltips != Nil, aTooltips[ 4 ], "Next page" )
-   IF aBitmaps != Nil .AND. Len( aBitmaps ) > 4 .AND. aBitmaps[ 5 ] != Nil
-      oBtn:oBitmap := Iif( aBitmaps[ 1 ], HBitmap():AddResource( aBitmaps[ 5 ] ), HBitmap():AddFile( aBitmaps[ 5 ] ) )
-      oBtn:title   := Nil
-      oBtn:lTransp := lTransp
-   ENDIF
+   PreviewButton( oBtn, aBitmaps, 4, lTransp, ;
+                  HWG_ICON_FIRST, nButtonMode )
 
-   @ 3, 164 OWNERBUTTON oBtn OF oToolBar ON CLICK { || ::ChangePage( oCanvas, oSayPage, - 1 ) } ;
-      SIZE oToolBar:nWidth - 6, 24 TEXT "<" FONT oFont    ;
-      TOOLTIP Iif( aTooltips != Nil, aTooltips[ 5 ], "Previous page" )
-   IF aBitmaps != Nil .AND. Len( aBitmaps ) > 5 .AND. aBitmaps[ 6 ] != Nil
-      oBtn:oBitmap := Iif( aBitmaps[ 1 ], HBitmap():AddResource( aBitmaps[ 6 ] ), HBitmap():AddFile( aBitmaps[ 6 ] ) )
-      oBtn:title   := Nil
-      oBtn:lTransp := lTransp
-   ENDIF
+   // Previous page
+   @ 3, 140 OWNERBUTTON oBtn OF oToolBar ;
+      ON CLICK { || ::ChangePage( oCanvas, oSayPage, -1 ) } ;
+      SIZE oToolBar:nWidth - 6, 24 ;
+      TEXT "<" FONT oFont ;
+      TOOLTIP aTooltips[5]
 
-   @ 3, 188 OWNERBUTTON oBtn OF oToolBar ON CLICK { || ::ChangePage( oCanvas, oSayPage, 2 ) } ;
-      SIZE oToolBar:nWidth - 6, 24 TEXT ">>|" FONT oFont   ;
-      TOOLTIP Iif( aTooltips != Nil, aTooltips[ 6 ], "Last page" )
-   IF aBitmaps != Nil .AND. Len( aBitmaps ) > 6 .AND. aBitmaps[ 7 ] != Nil
-      oBtn:oBitmap := Iif( aBitmaps[ 1 ], HBitmap():AddResource( aBitmaps[ 7 ] ), HBitmap():AddFile( aBitmaps[ 7 ] ) )
-      oBtn:title   := Nil
-      oBtn:lTransp := lTransp
-   ENDIF
+   PreviewButton( oBtn, aBitmaps, 6, lTransp, ;
+                  HWG_ICON_PREVIOUS, nButtonMode )
+
+   // Next page
+   @ 3, 164 OWNERBUTTON oBtn OF oToolBar ;
+      ON CLICK { || ::ChangePage( oCanvas, oSayPage, 1 ) } ;
+      SIZE oToolBar:nWidth - 6, 24 ;
+      TEXT ">" FONT oFont ;
+      TOOLTIP aTooltips[4]
+
+   PreviewButton( oBtn, aBitmaps, 5, lTransp, ;
+                  HWG_ICON_NEXT, nButtonMode )
+
+   // Last page
+   @ 3, 188 OWNERBUTTON oBtn OF oToolBar ;
+      ON CLICK { || ::ChangePage( oCanvas, oSayPage, 2 ) } ;
+      SIZE oToolBar:nWidth - 6, 24 ;
+      TEXT ">>|" FONT oFont ;
+      TOOLTIP aTooltips[6]
+
+   PreviewButton( oBtn, aBitmaps, 7, lTransp, ;
+                  HWG_ICON_LAST, nButtonMode )
 
    @ 1, 219 LINE LENGTH oToolBar:nWidth - 1
 
-   @ 3, 222 OWNERBUTTON oBtn OF oToolBar ON CLICK { || ::ResizePreviewDlg( oCanvas, - 1 ) } ;
-      SIZE oToolBar:nWidth - 6, 24 TEXT "(-)" FONT oFont   ;
-      TOOLTIP Iif( aTooltips != Nil, aTooltips[ 7 ], "Zoom out" )
-   IF aBitmaps != Nil .AND. Len( aBitmaps ) > 7 .AND. aBitmaps[ 8 ] != Nil
-      oBtn:oBitmap := Iif( aBitmaps[ 1 ], HBitmap():AddResource( aBitmaps[ 8 ] ), HBitmap():AddFile( aBitmaps[ 8 ] ) )
-      oBtn:title   := Nil
-      oBtn:lTransp := lTransp
-   ENDIF
+   // Zoom out
+   @ 3, 222 OWNERBUTTON oBtn OF oToolBar ;
+      ON CLICK { || ::ResizePreviewDlg( oCanvas, -1 ) } ;
+      SIZE oToolBar:nWidth - 6, 24 ;
+      TEXT "(-)" FONT oFont ;
+      TOOLTIP aTooltips[7]
 
-   @ 3, 246 OWNERBUTTON oBtn OF oToolBar ON CLICK { || ::ResizePreviewDlg( oCanvas, 1 ) } ;
-      SIZE oToolBar:nWidth - 6, 24 TEXT "(+)" FONT oFont   ;
-      TOOLTIP Iif( aTooltips != Nil, aTooltips[ 8 ], "Zoom in" )
-   IF aBitmaps != Nil .AND. Len( aBitmaps ) > 8 .AND. aBitmaps[ 9 ] != Nil
-      oBtn:oBitmap := Iif( aBitmaps[ 1 ], HBitmap():AddResource( aBitmaps[ 9 ] ), HBitmap():AddFile( aBitmaps[ 9 ] ) )
-      oBtn:title   := Nil
-      oBtn:lTransp := lTransp
-   ENDIF
+   PreviewButton( oBtn, aBitmaps, 8, lTransp, ;
+                  HWG_ICON_ZOOMOUT, nButtonMode )
+
+   // Zoom in
+   @ 3, 246 OWNERBUTTON oBtn OF oToolBar ;
+      ON CLICK { || ::ResizePreviewDlg( oCanvas, 1 ) } ;
+      SIZE oToolBar:nWidth - 6, 24 ;
+      TEXT "(+)" FONT oFont ;
+      TOOLTIP aTooltips[8]
+
+   PreviewButton( oBtn, aBitmaps, 9, lTransp, ;
+                  HWG_ICON_ZOOMIN, nButtonMode )
 
    @ 1, 273 LINE LENGTH oToolBar:nWidth - 1
 
@@ -1258,16 +1317,45 @@ METHOD PrintDoc( nPage, cPrinter ) CLASS HPrinter
    LOCAL aPrnCoors, nWidth, nHeight, nHres, nVres
    LOCAL nPageOld := ::nPage
    LOCAL lPrButton := ::lprbutton
+   LOCAL nPaperWidth, nPaperHeight
+   LOCAL lCustomPaper := .F.
 
    IF ::lPreview
 
       IF lBuffPrn .OR. !Empty( cPrinter )
 
+         IF lBuffPrn .AND. !::lUseMeta .AND. ;
+            ::nHRes > 0 .AND. ::nVRes > 0
+
+            nPaperWidth := Iif( ::lmm, ::nWidth, ;
+                               ::nWidth / ::nHRes )
+
+            nPaperHeight := Iif( ::lmm, ::nHeight, ;
+                                ::nHeight / ::nVRes )
+
+            lCustomPaper := .T.
+
+         ENDIF
+
          IF Empty( cPrinter )
             hDCPrint := hwg_Printsetup( @cTemp )
          ELSE
             cTemp := cPrinter
-            hDCPrint := hwg_OpenPrinter( cTemp )
+
+            IF lCustomPaper
+
+               IF ::nOrient == 2
+                  hDCPrint := hwg_OpenPrinter( cTemp, ;
+                     nPaperHeight, nPaperWidth, 2 )
+               ELSE
+                  hDCPrint := hwg_OpenPrinter( cTemp, ;
+                     nPaperWidth, nPaperHeight, 1 )
+               ENDIF
+
+            ELSE
+               hDCPrint := hwg_OpenPrinter( cTemp )
+            ENDIF
+
          ENDIF
 
          IF Empty( hDCPrint )
@@ -1290,13 +1378,22 @@ METHOD PrintDoc( nPage, cPrinter ) CLASS HPrinter
 
          aPrnCoors := hwg_Getdevicearea( ::hDCPrn )
 
-         ::nHRes   := aPrnCoors[1] / aPrnCoors[3]
-         ::nVRes   := aPrnCoors[2] / aPrnCoors[4]
-         ::nWidth  := Iif( ::lmm, aPrnCoors[3], aPrnCoors[1] )
-         ::nHeight := Iif( ::lmm, aPrnCoors[4], aPrnCoors[2] )
+         ::nHRes := aPrnCoors[5] / 25.4
+         ::nVRes := aPrnCoors[6] / 25.4
 
-         IF ::nOrient == 2
+         ::nWidth := Iif( ::lmm, ;
+                         aPrnCoors[1] / ::nHRes, ;
+                         aPrnCoors[1] )
+
+         ::nHeight := Iif( ::lmm, ;
+                          aPrnCoors[2] / ::nVRes, ;
+                          aPrnCoors[2] )
+
+         IF ::nOrient == 2 .AND. ;
+            !( lCustomPaper .AND. !Empty( cPrinter ) )
+
             ::SetMode( ::nOrient )
+
          ENDIF
 
       ENDIF
@@ -1621,5 +1718,80 @@ STATIC FUNCTION MessProc( oPrinter, oPanel, lParam )
    ENDIF
 
    RETURN 1
+
+STATIC FUNCTION PreviewIcon( oBtn, nIcon, nButtonMode, lMain )
+
+   DEFAULT lMain TO .F.
+
+   IF nButtonMode == HWG_PREVIEW_TEXT
+      RETURN Nil
+   ENDIF
+
+   IF nButtonMode == HWG_PREVIEW_MIXED .AND. lMain
+
+      // Icon on the left, localized caption on the right.
+      oBtn:xt := 30
+
+   ELSE
+
+      // Centered icon without caption.
+      oBtn:title := Nil
+
+   ENDIF
+
+   oBtn:bDrawItems := { |o,hDC| DrawPreviewIcon( o, hDC, nIcon ) }
+
+   RETURN Nil
+
+
+STATIC FUNCTION DrawPreviewIcon( oBtn, hDC, nIcon )
+
+   LOCAL nColor, nSize, x, y
+
+   nSize := Min( 20, Min( oBtn:nWidth, oBtn:nHeight ) - 4 )
+
+   IF nSize < 8
+      RETURN .F.
+   ENDIF
+
+   y := Int( ( oBtn:nHeight - nSize ) / 2 )
+
+   IF Empty( oBtn:title )
+      x := Int( ( oBtn:nWidth - nSize ) / 2 )
+   ELSE
+      x := 6
+   ENDIF
+
+   IF !oBtn:lEnabled
+      nColor := hwg_Getsyscolor( COLOR_GRAYTEXT )
+   ELSEIF hwg_ShouldAppsUseDarkMode()
+      nColor := hwg_DarkThemeColor( 1 )
+   ELSE
+      nColor := hwg_Getsyscolor( COLOR_BTNTEXT )
+   ENDIF
+
+   RETURN hwg_DrawNativeIcon( hDC, nIcon, x, y, nSize, nColor )
+
+STATIC FUNCTION PreviewButton( oBtn, aBitmaps, nIndex, ;
+                               lTransp, nIcon, nButtonMode, lMain )
+
+   IF aBitmaps != Nil .AND. Len( aBitmaps ) >= nIndex ;
+      .AND. aBitmaps[nIndex] != Nil
+
+      oBtn:oBitmap := Iif( aBitmaps[1], ;
+         HBitmap():AddResource( aBitmaps[nIndex] ), ;
+         HBitmap():AddFile( aBitmaps[nIndex] ) )
+
+      IF !Empty( oBtn:oBitmap )
+         oBtn:title := Nil
+         oBtn:lTransp := lTransp
+         RETURN Nil
+      ENDIF
+
+   ENDIF
+
+   PreviewIcon( oBtn, nIcon, nButtonMode, lMain )
+
+   RETURN Nil
 
 * =================== EOF of hprinter.prg =================

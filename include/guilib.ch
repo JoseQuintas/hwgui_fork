@@ -7,28 +7,28 @@
 /* For note of latest official release version number */
 #define HWG_VERSION         "2.24 dev"
 /* For note of latest official release build */
-#define HWG_BUILD               0
+#define HWG_BUILD               2
 /* ----- End of HWGUI version definition ----- */
 
-#define	WND_MAIN                1
-#define	WND_MDI                 2
+#define WND_MAIN                1
+#define WND_MDI                 2
 #define WND_MDICHILD            3
 #define WND_CHILD               4
-#define	WND_DLG_RESOURCE       10
-#define	WND_DLG_NORESOURCE     11
+#define WND_DLG_RESOURCE       10
+#define WND_DLG_NORESOURCE     11
 
 #define WND_NOTITLE            -1
 #define WND_NOSYSMENU          -2
 #define WND_NOSIZEBOX          -4
 
-#define	OBTN_INIT               0
-#define	OBTN_NORMAL             1
-#define	OBTN_MOUSOVER           2
-#define	OBTN_PRESSED            3
+#define OBTN_INIT               0
+#define OBTN_NORMAL             1
+#define OBTN_MOUSOVER           2
+#define OBTN_PRESSED            3
 
-#define	BMP_DRAW_SPREAD         0
-#define	BMP_DRAW_CENTER         1
-#define	BMP_DRAW_FULL           2
+#define BMP_DRAW_SPREAD         0
+#define BMP_DRAW_CENTER         1
+#define BMP_DRAW_FULL           2
 
 #define CHART_BAR               1
 #define CHART_LINE              2
@@ -47,23 +47,23 @@
 #define PAL_DEFAULT             0
 #define PAL_METAL               1
 
-#define	BRW_ARRAY               1
-#define	BRW_DATABASE            2
+#define BRW_ARRAY               1
+#define BRW_DATABASE            2
 
-#define	PAINT_LINE_ALL          0
-#define	PAINT_LINE_BACK         1
-#define	PAINT_HEAD_ALL          2
-#define	PAINT_HEAD_BACK         3
-#define	PAINT_FOOT_ALL          4
-#define	PAINT_FOOT_BACK         5
-#define	PAINT_LINE_ITEM        11
-#define	PAINT_HEAD_ITEM        12
-#define	PAINT_FOOT_ITEM        13
-#define	PAINT_BACK              1
-#define	PAINT_ITEM             11
+#define PAINT_LINE_ALL          0
+#define PAINT_LINE_BACK         1
+#define PAINT_HEAD_ALL          2
+#define PAINT_HEAD_BACK         3
+#define PAINT_FOOT_ALL          4
+#define PAINT_FOOT_BACK         5
+#define PAINT_LINE_ITEM        11
+#define PAINT_HEAD_ITEM        12
+#define PAINT_FOOT_ITEM        13
+#define PAINT_BACK              1
+#define PAINT_ITEM             11
 
-#define	PAGE_FIRST              1
-#define	PAGE_LAST               2
+#define PAGE_FIRST              1
+#define PAGE_LAST               2
 
 #define ANCHOR_TOPLEFT         0   // Anchors control to the top and left borders of the container and does not change the distance between the top and left borders. (Default)
 #define ANCHOR_TOPABS          1   // Anchors control to top border of container and does not change the distance between the top border.
@@ -108,6 +108,26 @@
 #define HWG_SHAPESIZE_DEFAULT  15
 #define HWG_SHAPESIZE_MIN       8
 #define HWG_SHAPESIZE_MAX      64
+
+/* Native toolbar icons */
+
+#define HWG_ICON_EXIT       1
+#define HWG_ICON_PRINT      2
+#define HWG_ICON_SETTINGS   3
+#define HWG_ICON_FIRST      4
+#define HWG_ICON_PREVIOUS   5
+#define HWG_ICON_NEXT       6
+#define HWG_ICON_LAST       7
+#define HWG_ICON_ZOOMOUT    8
+#define HWG_ICON_ZOOMIN     9
+#define HWG_ICON_FITPAGE   10
+#define HWG_ICON_PDF       11
+
+/* Print preview button modes */
+
+#define HWG_PREVIEW_TEXT     0
+#define HWG_PREVIEW_ICONS    1
+#define HWG_PREVIEW_MIXED    2
 
 /* HPanel auto-collapse default interval, in milliseconds. */
 #define HWG_PANEL_GRACE_MS   800

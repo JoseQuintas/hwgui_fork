@@ -36,6 +36,7 @@ CLASS HOwnButton INHERIT HControl
    DATA cGifPath
    DATA oGifTimer
    DATA nGifSpeed INIT 1.0
+   DATA bDrawItems
 
    METHOD New( oWndParent, nId, aStyles, nLeft, nTop, nWidth, nHeight, ;
       bInit, bSize, bPaint, bClick, lflat, ;
@@ -422,6 +423,10 @@ METHOD DrawItems( hDC ) CLASS HOwnButton
                     iif( ::xt != 0, DT_LEFT, DT_CENTER ) + ;
                     iif( ::yt != 0, DT_TOP,  DT_VCENTER + DT_SINGLELINE ) )
       hwg_Settransparentmode( hDC, .F. )
+   ENDIF
+
+   IF ::bDrawItems != Nil
+      Eval( ::bDrawItems, Self, hDC )
    ENDIF
 
    RETURN Nil

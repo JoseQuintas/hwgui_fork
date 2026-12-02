@@ -15,6 +15,60 @@
  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 */
 
+2026-12-02 12:36 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
+  + source/winapi/wicons.c
+    + Added native GDI toolbar icons without external
+      image libraries or SVG dependencies.
+    + Added hwg_DrawNativeIcon() with configurable
+      icon size and color.
+    + Added supersampling antialiasing using GDI
+      memory surfaces and HALFTONE scaling.
+    + Added fallback to direct GDI rendering.
+
+  * source/winapi/hownbtn.prg
+    + Added bDrawItems callback for custom content
+      rendering within the existing double buffering
+      mechanism.
+
+  * include/guilib.ch
+    + Added native icon identifiers.
+    + Added print preview button mode constants:
+      HWG_PREVIEW_TEXT
+      HWG_PREVIEW_ICONS
+      HWG_PREVIEW_MIXED
+
+  * source/winapi/hprinter.prg
+    + Added native icons to the print preview toolbar.
+    + Added optional nButtonMode parameter to Preview().
+      Supports text-only, icon-only and mixed modes.
+      Mixed mode is used by default.
+    + Added automatic toolbar width adjustment
+      according to localized button captions.
+    + Added native icon color selection for Light
+      and Dark Mode.
+    + Preserved support for user-defined bitmaps
+      and localized tooltips.
+    * Changed the preview toolbar font to Segoe UI.
+    * Reorganized page navigation buttons.
+    + Added German translation for print preview
+      and print dialog.
+
+  * source/winapi/wprint.c
+    + Extended hwg_OpenPrinter() with optional paper
+      width, paper length and orientation parameters.
+    + Added custom paper configuration through DEVMODE
+      and DocumentProperties().
+      Printer settings are applied to the device context
+      without changing permanent printer preferences.
+      Existing single-parameter calls are preserved.
+
+  * hwgui.hbm
+    + Added source/winapi/wicons.c.
+
+  * source/winapi/hcontrol.prg
+    + Added German language detection to
+      hwg_GetSystemLang().
+
 2026-12-01 23:25 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
   * source/winapi/misc.c
     + Added hwg_GetUILanguage() to retrieve the primary
