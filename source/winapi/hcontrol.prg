@@ -1268,3 +1268,14 @@ METHOD End() CLASS HBoard
 
    RETURN Nil
 
+/* Returns the language of the Windows user interface. */
+FUNCTION hwg_GetSystemLang()
+
+   LOCAL hLang := { ;
+       9 => "en", ;
+      10 => "es", ;
+      12 => "fr", ;
+      22 => "pt-br", ;
+      25 => "ru" }
+
+   RETURN hb_HGetDef( hLang, hwg_GetUILanguage(), "en" )

@@ -88,7 +88,7 @@ STATIC crlf := e"\r\n"
 
    METHOD New( cPrinter, lmm, nFormType, nBin, lLandScape, nCopies, lProprierties, hDCPrn )
    // FUNCTION hwg_HPrinter_LangArray_EN()
-   METHOD DefaultLang()
+   METHOD DefaultLang( cLang )
    METHOD SetMode( nOrientation, nDuplex )
    METHOD Recalc( x1, y1, x2, y2 )
    METHOD AddFont( fontName, nHeight , lBold, lItalic, lUnderline, nCharset )
@@ -125,45 +125,169 @@ STATIC crlf := e"\r\n"
 
 ENDCLASS
 
-
-
 FUNCTION hwg_HPrinter_LangArray_EN()
 
-  /* Returns array with captions for titles and controls of print preview dialog
-  in default language english.
-  Use this code snippet as template to set to your own desired language.
-  */
+   RETURN hwg_HPrinter_LangArray("en")
 
-  LOCAL aTooltips
+FUNCTION hwg_HPrinter_LangArray( cLang )
 
-  aTooltips := {}
+   LOCAL hLang := {=>}, aTexts
 
-  /* 1  */ AAdd(aTooltips,"Exit Preview")
-  /* 2  */ AAdd(aTooltips,"Print file")
-  /* 3  */ AAdd(aTooltips,"First page")
-  /* 4  */ AAdd(aTooltips,"Next page")
-  /* 5  */ AAdd(aTooltips,"Previous page")
-  /* 6  */ AAdd(aTooltips,"Last page")
-  /* 7  */ AAdd(aTooltips,"Zoom out")
-  /* 8  */ AAdd(aTooltips,"Zoom in")
-  /* 9  */ AAdd(aTooltips,"Print dialog")
-  // added (Titles and other Buttons)
-  /* 10 */ AAdd(aTooltips,"Print preview -") && Title
-  /* 11 */ AAdd(aTooltips,"Print")           && Button
-  /* 12 */ AAdd(aTooltips,"Exit")            && Button
-  /* 13 */ AAdd(aTooltips,"Dialog")          && Button
-  /* 14 */ AAdd(aTooltips,"User Button")     && aBootUser[ 3 ], Tooltip
-  /* 15 */ AAdd(aTooltips,"User Button")     && aBootUser[ 4 ]
-  // Subdialog "Printer Dialog"
-  /* 16 */ AAdd(aTooltips,"All")             && Radio Button              "All"
-  /* 17 */ AAdd(aTooltips,"Current")         && Radio Button              "Current"
-  /* 18 */ AAdd(aTooltips,"Pages")           && Radio Button              "Pages"
-  /* 19 */ AAdd(aTooltips,"Print")           && Button                    "Print"
-  /* 20 */ AAdd(aTooltips,"Cancel")          && Button                    "Cancel"
-  /* 21 */ AAdd(aTooltips,"Enter range of pages") && Tooltip              "Enter range of pages"
+   hLang["en"] := { ;
+      "Exit Preview", ;
+      "Print file", ;
+      "First page", ;
+      "Next page", ;
+      "Previous page", ;
+      "Last page", ;
+      "Zoom out", ;
+      "Zoom in", ;
+      "Print dialog", ;
+      "Print preview", ;
+      "Print", ;
+      "Exit", ;
+      "Dialog", ;
+      "User Button", ;
+      "User Button", ;
+      "All", ;
+      "Current", ;
+      "Pages", ;
+      "Print", ;
+      "Cancel", ;
+      "Enter range of pages" }
 
-RETURN aTooltips
+   hLang["pt-br"] := { ;
+      "Fechar visualização", ;
+      "Imprimir arquivo", ;
+      "Primeira página", ;
+      "Próxima página", ;
+      "Página anterior", ;
+      "Última página", ;
+      "Diminuir zoom", ;
+      "Aumentar zoom", ;
+      "Opções de impressão", ;
+      "Visualização de impressão", ;
+      "Imprimir", ;
+      "Sair", ;
+      "Opções", ;
+      "Botão do usuário", ;
+      "Botão do usuário", ;
+      "Todas", ;
+      "Atual", ;
+      "Páginas", ;
+      "Imprimir", ;
+      "Cancelar", ;
+      "Informe o intervalo de páginas" }
 
+   hLang["ru"] := { ;
+      "Закрыть просмотр", ;
+      "Печать файла", ;
+      "Первая страница", ;
+      "Следующая страница", ;
+      "Предыдущая страница", ;
+      "Последняя страница", ;
+      "Уменьшить масштаб", ;
+      "Увеличить масштаб", ;
+      "Параметры печати", ;
+      "Предварительный просмотр", ;
+      "Печать", ;
+      "Выход", ;
+      "Диалог", ;
+      "Кнопка пользователя", ;
+      "Кнопка пользователя", ;
+      "Все", ;
+      "Текущая", ;
+      "Страницы", ;
+      "Печать", ;
+      "Отмена", ;
+      "Введите диапазон страниц" }
+
+   hLang["fr"] := { ;
+      "Fermer l'aperçu", ;
+      "Imprimer le fichier", ;
+      "Première page", ;
+      "Page suivante", ;
+      "Page précédente", ;
+      "Dernière page", ;
+      "Zoom arrière", ;
+      "Zoom avant", ;
+      "Options d'impression", ;
+      "Aperçu avant impression", ;
+      "Imprimer", ;
+      "Quitter", ;
+      "Options", ;
+      "Bouton utilisateur", ;
+      "Bouton utilisateur", ;
+      "Toutes", ;
+      "Actuelle", ;
+      "Pages", ;
+      "Imprimer", ;
+      "Annuler", ;
+      "Saisir la plage de pages" }
+
+   hLang["es"] := { ;
+      "Cerrar vista previa", ;
+      "Imprimir archivo", ;
+      "Primera página", ;
+      "Página siguiente", ;
+      "Página anterior", ;
+      "Última página", ;
+      "Reducir zoom", ;
+      "Aumentar zoom", ;
+      "Opciones de impresión", ;
+      "Vista previa de impresión", ;
+      "Imprimir", ;
+      "Salir", ;
+      "Opciones", ;
+      "Botón de usuario", ;
+      "Botón de usuario", ;
+      "Todas", ;
+      "Actual", ;
+      "Páginas", ;
+      "Imprimir", ;
+      "Cancelar", ;
+      "Introduzca el intervalo de páginas" }
+
+   hLang["eo"] := { ;
+      "Fermi antaŭrigardon", ;
+      "Presi dosieron", ;
+      "Unua paĝo", ;
+      "Sekva paĝo", ;
+      "Antaŭa paĝo", ;
+      "Lasta paĝo", ;
+      "Malgrandigi", ;
+      "Grandigi", ;
+      "Presaj opcioj", ;
+      "Presa antaŭrigardo", ;
+      "Presi", ;
+      "Eliri", ;
+      "Opcioj", ;
+      "Uzanta butono", ;
+      "Uzanta butono", ;
+      "Ĉiuj", ;
+      "Aktuala", ;
+      "Paĝoj", ;
+      "Presi", ;
+      "Nuligi", ;
+      "Enigu la paĝintervalon" }
+
+   DEFAULT cLang TO hwg_GetSystemLang()
+
+   cLang := Lower(AllTrim(cLang))
+
+   IF cLang == "pt"
+      cLang := "pt-br"
+   ENDIF
+
+   IF !hb_HHasKey(hLang,cLang)
+      cLang := "en"
+   ENDIF
+
+   aTexts := hLang[cLang]
+
+   AEval( aTexts, { |cText, n| aTexts[n] := hb_UTF8ToStr( cText ) } )
+
+   RETURN aTexts
 
 METHOD New( cPrinter, lmm, nFormType, nBin, lLandScape, nCopies, lProprierties, hDCPrn ) CLASS HPrinter
 
@@ -253,11 +377,11 @@ METHOD New( cPrinter, lmm, nFormType, nBin, lLandScape, nCopies, lProprierties, 
 
    RETURN Self
 
-METHOD DefaultLang() CLASS HPrinter
+METHOD DefaultLang( cLang ) CLASS HPrinter
 
-  ::aLangTexts := hwg_HPrinter_LangArray_EN()
+   ::aLangTexts := hwg_HPrinter_LangArray(cLang)
 
-RETURN NIL
+   RETURN Nil
 
 METHOD SetMode( nOrientation, nDuplex ) CLASS HPrinter
 
@@ -675,55 +799,38 @@ METHOD Preview( cTitle, aBitmaps, aTooltips, aBootUser, nWidth, nHeight, lMaximi
 /*
 aBootUser[ 1 ] : oBtn:bClick
 aBootUser[ 2 ] : AddResource(Bitmap)
-aBootUser[ 3 ] : "User Button", Tooltip ==> cBootUser3
-aBootUser[ 4 ] : "User Button"          ==> cBootUser4
+aBootUser[ 3 ] : User button tooltip
+aBootUser[ 4 ] : User button caption
 
-Default values in array aTooltips see
-FUNCTION hwg_HPrinter_LangArray_EN()
+Default language array: hwg_HPrinter_LangArray()
 */
 
    LOCAL cmExit, cmPrint, cmDialog, cmTitle
-   LOCAL oDlg, oToolBar, oSayPage, oBtn, oCanvas, i, aPage && := { }
-   LOCAL oFont := HFont():Add( "Times New Roman", 0, - 13, 700 )
+   LOCAL oDlg, oToolBar, oSayPage, oBtn, oCanvas, i, aPage
+   LOCAL oFont := HFont():Add( "Times New Roman", 0, -13, 700 )
    LOCAL lTransp := ( aBitmaps != Nil .AND. Len( aBitmaps ) > 9 .AND. aBitmaps[ 10 ] != Nil .AND. aBitmaps[ 10 ] )
 
    DEFAULT nWidth TO hwg_Getdesktopwidth()
    DEFAULT nHeight TO hwg_Getdesktopheight()
    DEFAULT lMaximized TO .T.
-
-   * Variables not used
-   * cBootUser3, cBootUser4
+   DEFAULT aTooltips TO ::aLangTexts
 
    aPage := Array( Len( ::aPages ) )
    FOR i := 1 TO Len( aPage )
       aPage[i] := Str( i, 4 ) + ":" + Str( Len( aPage ), 4 )
    NEXT
 
-   // Button and title default captions
-   // "Print preview -", see above
-   cmExit         := "Exit"
-   cmPrint        := "Print"
-   cmDialog       := "Dialog"
-*   cBootUser3     := "User Button"
-*   cBootUser4     := "User Button"
-   cmTitle        := "Print preview - " + ::cPrinterName
+   // Localized button captions and preview title
+   cmExit   := aTooltips[12]
+   cmPrint  := aTooltips[11]
+   cmDialog := aTooltips[13]
+   cmTitle  := aTooltips[10]
 
-   /* Parameter cTitle preferred */
-   IF cTitle == Nil
-    cTitle := cmTitle
-    IF aTooltips != Nil
-      cTitle := aTooltips[ 10 ] + " " + ::cPrinterName
-    ENDIF
-   ELSE
-    cTitle := cmTitle
+   IF !Empty( ::cPrinterName )
+      cmTitle += " - " + ::cPrinterName
    ENDIF
-   IF aTooltips != Nil
-      cmPrint    := aTooltips[ 11 ]
-      cmExit     := aTooltips[ 12 ]
-      cmDialog   := aTooltips[ 13 ]
- *     cBootUser3 := aTooltips[ 14 ]
- *     cBootUser4 := aTooltips[ 15 ]
-   ENDIF
+
+   DEFAULT cTitle TO cmTitle
 
    ::nZoom := 0
    ::nCurrPage := 1

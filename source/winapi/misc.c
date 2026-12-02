@@ -1652,4 +1652,9 @@ HB_FUNC( HWG_GUITYPE )
   hb_retc( "WinAPI" );
 }
 
+HB_FUNC( HWG_GETUILANGUAGE )
+{
+  hb_retni( PRIMARYLANGID( GetUserDefaultUILanguage() ) );
+}
+
 /* ========= EOF of misc.c ============ */
