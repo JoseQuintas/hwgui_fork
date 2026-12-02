@@ -111,9 +111,9 @@ STATIC crlf := e"\r\n"
    METHOD Line( x1, y1, x2, y2, oPen )
    METHOD Say( cString, x1, y1, x2, y2, nOpt, oFont, nTextColor, nBkColor )
    METHOD Bitmap( x1, y1, x2, y2, nOpt, hBitmap, cImageName )
-   METHOD Preview(cTitle, aBitmaps, aTooltips, aBootUser )
+   METHOD Preview( cTitle, aBitmaps, aTooltips, aBootUser, nWidth, nHeight, lMaximized )
    METHOD PaintDoc( oWnd )
-   METHOD PrintDoc( nPage )
+   METHOD PrintDoc( nPage, cPrinter )
    METHOD ChangePage( oCanvas, oSayPage, n, nPage ) HIDDEN   
    METHOD ReleaseMeta()  && WinAPI only
    METHOD GetTextWidth( cString, oFont )   
@@ -670,7 +670,7 @@ METHOD ReleaseMeta() CLASS HPrinter
 
    RETURN Nil
 
-METHOD Preview( cTitle, aBitmaps, aTooltips, aBootUser) CLASS HPrinter
+METHOD Preview( cTitle, aBitmaps, aTooltips, aBootUser, nWidth, nHeight, lMaximized ) CLASS HPrinter
 
 /*
 aBootUser[ 1 ] : oBtn:bClick
@@ -686,6 +686,10 @@ FUNCTION hwg_HPrinter_LangArray_EN()
    LOCAL oDlg, oToolBar, oSayPage, oBtn, oCanvas, i, aPage && := { }
    LOCAL oFont := HFont():Add( "Times New Roman", 0, - 13, 700 )
    LOCAL lTransp := ( aBitmaps != Nil .AND. Len( aBitmaps ) > 9 .AND. aBitmaps[ 10 ] != Nil .AND. aBitmaps[ 10 ] )
+
+   DEFAULT nWidth TO hwg_Getdesktopwidth()
+   DEFAULT nHeight TO hwg_Getdesktopheight()
+   DEFAULT lMaximized TO .T.
 
    * Variables not used
    * cBootUser3, cBootUser4
@@ -726,11 +730,10 @@ FUNCTION hwg_HPrinter_LangArray_EN()
 
    ::NeedsRedraw := .T.
 
-   INIT DIALOG oDlg TITLE cTitle ;
-      At 40, 10 SIZE hwg_Getdesktopwidth(), hwg_Getdesktopheight() ;
-      STYLE WS_POPUP + WS_VISIBLE + WS_CAPTION + WS_SYSMENU + WS_SIZEBOX + WS_MAXIMIZEBOX + WS_CLIPCHILDREN ;
-      ON INIT { | o | o:Maximize(), ::ResizePreviewDlg( oCanvas, 1 ) } ;
-      ON EXIT { || oCanvas:brush := NIL, .T. }
+   INIT DIALOG oDlg TITLE cTitle AT 40, 10 SIZE nWidth, nHeight ;
+   STYLE WS_POPUP + WS_VISIBLE + WS_CAPTION + WS_SYSMENU + WS_SIZEBOX + WS_MAXIMIZEBOX + WS_CLIPCHILDREN ;
+   ON INIT { | o | Iif( lMaximized, o:Maximize(), o:Center() ), ::ResizePreviewDlg( oCanvas, 0 ) } ;
+   ON EXIT { || oCanvas:brush := NIL, .T. }
 
    oDlg:bScroll := { | oWnd, msg, wParam, lParam | HB_SYMBOL_UNUSED( oWnd ), ::ResizePreviewDlg( oCanvas, , msg, wParam, lParam ) }
    oDlg:brush := HBrush():Add( 11316396 )
@@ -1139,69 +1142,128 @@ METHOD PaintDoc( oWnd ) CLASS HPrinter
 
    RETURN Nil
 
-METHOD PrintDoc( nPage ) CLASS HPrinter
+METHOD PrintDoc( nPage, cPrinter ) CLASS HPrinter
 
-   LOCAL hDCBuff, cPrinterName, cTemp, lBuffPrn := ::lBuffPrn, arr
+   LOCAL hDCBuff, cPrinterName, cTemp, arr
+   LOCAL lBuffPrn := ::lBuffPrn
+   LOCAL lNewDC := .F.
+   LOCAL hDCPrint, hDCOld := ::hDC
    LOCAL aPrnCoors, nWidth, nHeight, nHres, nVres
+   LOCAL nPageOld := ::nPage
+   LOCAL lPrButton := ::lprbutton
 
    IF ::lPreview
-      ::lBuffPrn := .F.
-      IF lBuffPrn
+
+      IF lBuffPrn .OR. !Empty( cPrinter )
+
+         IF Empty( cPrinter )
+            hDCPrint := hwg_Printsetup( @cTemp )
+         ELSE
+            cTemp := cPrinter
+            hDCPrint := hwg_OpenPrinter( cTemp )
+         ENDIF
+
+         IF Empty( hDCPrint )
+            RETURN Nil
+         ENDIF
+
          hDCBuff := ::hDCPrn
          cPrinterName := ::cPrinterName
-         ::hDCPrn := hwg_Printsetup( @cTemp )
+
+         nWidth  := ::nWidth
+         nHeight := ::nHeight
+         nHres   := ::nHres
+         nVres   := ::nVres
+
+         ::hDCPrn := hDCPrint
          ::cPrinterName := cTemp
 
-         nWidth := ::nWidth; nHeight := ::nHeight; nHres := ::nHres; nVres := ::nVres
+         lNewDC := .T.
+         ::lBuffPrn := .F.
+
          aPrnCoors := hwg_Getdevicearea( ::hDCPrn )
-         ::nHRes   := aPrnCoors[ 1 ] / aPrnCoors[ 3 ]
-         ::nVRes   := aPrnCoors[ 2 ] / aPrnCoors[ 4 ]
-         ::nWidth  := Iif( ::lmm, aPrnCoors[ 3 ], aPrnCoors[ 1 ] )
-         ::nHeight := Iif( ::lmm, aPrnCoors[ 4 ], aPrnCoors[ 2 ] )
+
+         ::nHRes   := aPrnCoors[1] / aPrnCoors[3]
+         ::nVRes   := aPrnCoors[2] / aPrnCoors[4]
+         ::nWidth  := Iif( ::lmm, aPrnCoors[3], aPrnCoors[1] )
+         ::nHeight := Iif( ::lmm, aPrnCoors[4], aPrnCoors[2] )
+
          IF ::nOrient == 2
             ::SetMode( ::nOrient )
          ENDIF
+
       ENDIF
-      ::StartDoc()
-      IF nPage == Nil
-         FOR nPage := 1 TO Len( ::aPages )
-            IF ::lUseMeta
-               hwg_Printenhmetafile( ::hDCPrn, ::aPages[ nPage ] )
-            ELSE
-               Hwg_StartPage( ::hDCPrn )
-               ::PrintScript( ::hDCPrn, nPage )
-               Hwg_EndPage( ::hDCPrn )
-            ENDIF
-         NEXT
-      ELSEIF Valtype( nPage ) == "A"
-         arr := nPage
-         FOR nPage := 1 TO Len( arr )
-            IF ::lUseMeta
-               hwg_Printenhmetafile( ::hDCPrn, ::aPages[ arr[nPage] ] )
-            ELSE
-               Hwg_StartPage( ::hDCPrn )
-               ::PrintScript( ::hDCPrn, arr[nPage] )
-               Hwg_EndPage( ::hDCPrn )
-            ENDIF
-         NEXT
-      ELSE
-         IF ::lUseMeta
-            hwg_Printenhmetafile( ::hDCPrn, ::aPages[ nPage ] )
+
+      ::lBuffPrn := .F.
+
+      IF ::StartDoc() > 0
+
+         IF nPage == Nil
+
+            FOR nPage := 1 TO Len( ::aPages )
+
+               IF ::lUseMeta
+                  hwg_Printenhmetafile( ::hDCPrn, ::aPages[nPage] )
+               ELSE
+                  hwg_StartPage( ::hDCPrn )
+                  ::PrintScript( ::hDCPrn, nPage )
+                  hwg_EndPage( ::hDCPrn )
+               ENDIF
+
+            NEXT
+
+         ELSEIF ValType( nPage ) == "A"
+
+            arr := nPage
+
+            FOR nPage := 1 TO Len( arr )
+
+               IF ::lUseMeta
+                  hwg_Printenhmetafile( ::hDCPrn, ::aPages[arr[nPage]] )
+               ELSE
+                  hwg_StartPage( ::hDCPrn )
+                  ::PrintScript( ::hDCPrn, arr[nPage] )
+                  hwg_EndPage( ::hDCPrn )
+               ENDIF
+
+            NEXT
+
          ELSE
-            Hwg_StartPage( ::hDCPrn )
-            ::PrintScript( ::hDCPrn, nPage )
-            Hwg_EndPage( ::hDCPrn )
+
+            IF ::lUseMeta
+               hwg_Printenhmetafile( ::hDCPrn, ::aPages[nPage] )
+            ELSE
+               hwg_StartPage( ::hDCPrn )
+               ::PrintScript( ::hDCPrn, nPage )
+               hwg_EndPage( ::hDCPrn )
+            ENDIF
+
          ENDIF
+
+         ::EndDoc()
+
       ENDIF
-      ::EndDoc()
-      IF lBuffPrn
+
+      IF lNewDC
+
          hwg_Deletedc( ::hDCPrn )
+
          ::hDCPrn := hDCBuff
          ::cPrinterName := cPrinterName
-         ::nWidth := nWidth; ::nHeight := nHeight; ::nHres := nHres; ::nVres := nVres
+
+         ::nWidth  := nWidth
+         ::nHeight := nHeight
+         ::nHRes   := nHres
+         ::nVRes   := nVres
+
       ENDIF
+
+      ::hDC := hDCOld
+      ::nPage := nPageOld
+      ::lprbutton := lPrButton
       ::lPreview := .T.
       ::lBuffPrn := lBuffPrn
+
    ENDIF
 
    RETURN Nil

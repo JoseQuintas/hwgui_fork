@@ -15,6 +15,17 @@
  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 */
 
+2026-12-01 22:45 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
+  * source/winapi/hprinter.prg
+    + Added optional parameters nWidth, nHeight and
+      lMaximized to the Preview() method.
+      Allows custom preview window dimensions and
+      optional maximization.
+      Non-maximized preview windows are centered.
+      Backward compatibility is preserved.
+    ! Fixed initial preview zoom to display the entire
+      page within the available client area.
+
 2026-12-01 21:13 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
   * source/winapi/hprinter.prg
     ! Fixed premature release of report resources
