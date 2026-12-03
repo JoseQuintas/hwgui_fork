@@ -15,6 +15,24 @@
  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 */
 
+2026-12-03 02:12 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
+  * source/winapi/hprinter.prg
+    + Added optional lFitWidth parameter to HPrinter:PrintDoc().
+      When enabled, the report is proportionally scaled to fit
+      the printable width configured in the printer driver.
+      Both page dimensions are adjusted, preserving the aspect
+      ratio of images, fonts and graphical elements.
+      Particularly useful for thermal receipt printers.
+      No hardcoded paper dimensions or printer-specific commands
+      are required.
+      The default value is .F., preserving existing behavior.
+
+      Usage:
+         oPrn:PrintDoc( NIL, cPrinter, .T. )
+
+      Tested with the ELGIN i9 driver and ESCPresso v0.1.4.
+      Physical printer validation is pending.
+
 2026-12-02 12:36 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
   + source/winapi/wicons.c
     + Added native GDI toolbar icons without external

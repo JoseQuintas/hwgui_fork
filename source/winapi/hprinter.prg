@@ -113,7 +113,7 @@ STATIC crlf := e"\r\n"
    METHOD Bitmap( x1, y1, x2, y2, nOpt, hBitmap, cImageName )
    METHOD Preview( cTitle, aBitmaps, aTooltips, aBootUser, nWidth, nHeight, lMaximized, nButtonMode )
    METHOD PaintDoc( oWnd )
-   METHOD PrintDoc( nPage, cPrinter )
+   METHOD PrintDoc( nPage, cPrinter, lFitWidth )
    METHOD ChangePage( oCanvas, oSayPage, n, nPage ) HIDDEN   
    METHOD ReleaseMeta()  && WinAPI only
    METHOD GetTextWidth( cString, oFont )   
@@ -1308,7 +1308,7 @@ METHOD PaintDoc( oWnd ) CLASS HPrinter
 
    RETURN Nil
 
-METHOD PrintDoc( nPage, cPrinter ) CLASS HPrinter
+METHOD PrintDoc( nPage, cPrinter, lFitWidth ) CLASS HPrinter
 
    LOCAL hDCBuff, cPrinterName, cTemp, arr
    LOCAL lBuffPrn := ::lBuffPrn
@@ -1319,31 +1319,42 @@ METHOD PrintDoc( nPage, cPrinter ) CLASS HPrinter
    LOCAL lPrButton := ::lprbutton
    LOCAL nPaperWidth, nPaperHeight
    LOCAL lCustomPaper := .F.
+   LOCAL hDCTest, aPaperArea
+   LOCAL nConfiguredWidth, nScale
+
+   hb_Default( @lFitWidth, .F. )
 
    IF ::lPreview
-
       IF lBuffPrn .OR. !Empty( cPrinter )
-
-         IF lBuffPrn .AND. !::lUseMeta .AND. ;
-            ::nHRes > 0 .AND. ::nVRes > 0
-
-            nPaperWidth := Iif( ::lmm, ::nWidth, ;
-                               ::nWidth / ::nHRes )
-
-            nPaperHeight := Iif( ::lmm, ::nHeight, ;
-                                ::nHeight / ::nVRes )
-
+         IF lBuffPrn .AND. !::lUseMeta .AND. ::nHRes > 0 .AND. ::nVRes > 0
+            nPaperWidth := Iif( ::lmm, ::nWidth, ::nWidth / ::nHRes )
+            nPaperHeight := Iif( ::lmm, ::nHeight, ::nHeight / ::nVRes )
             lCustomPaper := .T.
-
          ENDIF
-
          IF Empty( cPrinter )
             hDCPrint := hwg_Printsetup( @cTemp )
          ELSE
             cTemp := cPrinter
-
             IF lCustomPaper
-
+               IF lFitWidth
+                  // Retrieve the configured printable width
+                  hDCTest := hwg_OpenPrinter( cTemp, NIL, NIL, 1 )
+                  IF !Empty( hDCTest )
+                     aPaperArea := hwg_Getdevicearea( hDCTest )
+                     IF aPaperArea[1] > 0 .AND. aPaperArea[5] > 0
+                        nConfiguredWidth := aPaperArea[1] * 25.4 / aPaperArea[5]
+                        // Preserve the report aspect ratio
+                        IF ::nOrient == 2
+                           nScale := Min( 1, nConfiguredWidth / nPaperHeight )
+                        ELSE
+                           nScale := Min( 1, nConfiguredWidth / nPaperWidth )
+                        ENDIF
+                        nPaperWidth  *= nScale
+                        nPaperHeight *= nScale
+                     ENDIF
+                     hwg_Deletedc( hDCTest )
+                  ENDIF
+               ENDIF
                IF ::nOrient == 2
                   hDCPrint := hwg_OpenPrinter( cTemp, ;
                      nPaperHeight, nPaperWidth, 2 )
@@ -1351,13 +1362,10 @@ METHOD PrintDoc( nPage, cPrinter ) CLASS HPrinter
                   hDCPrint := hwg_OpenPrinter( cTemp, ;
                      nPaperWidth, nPaperHeight, 1 )
                ENDIF
-
             ELSE
                hDCPrint := hwg_OpenPrinter( cTemp )
             ENDIF
-
          ENDIF
-
          IF Empty( hDCPrint )
             RETURN Nil
          ENDIF
@@ -1552,7 +1560,9 @@ METHOD PrintScript( hDC, nPage, x1, y1, x2, y2 ) CLASS HPrinter
       xOff := x1
       yOff := y1
    ENDIF
+
    FOR i := 1 TO Len( arr )
+
       nPos := 0
       sCom := hb_TokenPtr( arr[i], @nPos, "," )
       IF sCom $ "txt;lin;box;img"
