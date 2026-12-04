@@ -15,6 +15,17 @@
  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 */
 
+2026-12-04 18:02 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
+  * printrpt.prg
+  * repexec.prg
+    ! Fixed BASE/1004 "No exported method: HDCPRN"
+      when HPrinter():New() returns NIL.
+    ! Added printer object validation before accessing
+      the device context in _hwr_PrintRpt() and
+      hwg_hwr_Print().
+    * Simplified printer object initialization in
+      hwg_hwr_Print() by removing nested IIf() calls.
+
 2026-12-04 10:34 UTC-0300  Jose Quintas  <jmcquintas@gmail.com>
   * source\winapi\control.c
     ! HWG_SETWINDOWTHEME() and HWG_OPENWINDOWTHEME() use hb_parstr_u16():

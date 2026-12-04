@@ -1,10 +1,22 @@
 /*
+ * $Id$
+ *
  * Repbuild - Visual Report Builder
  * Printing functions
  *
  * Copyright 2001-2021 Alexander S.Kresin <alex@kresin.ru>
  * www - http://www.kresin.ru
 */
+
+/* =========================================================================
+ * REPLACEMENT FOR _hwr_PrintRpt()
+ *
+ * HPrinter():New() returns NIL when the print dialog is cancelled, when no
+ * printer is available, or when the printer properties cannot be set.  The
+ * original code read oPrinter:hDCPrn in the LOCAL declaration, so a NIL
+ * object raised "BASE/1004 No exported method: HDCPRN".  Now the object is
+ * checked first.
+ * ========================================================================= */
 
 #include "hwgui.ch"
 #include "repbuild.h"
@@ -20,14 +32,22 @@ FUNCTION _hwr_PrintRpt
    LOCAL oFontStdPrn
    LOCAL i, aMetr, aTmetr, dKoef
    LOCAL oFont
-#ifdef __GTK__
-   LOCAL hDC := oPrinter:hDC
-#else
-   LOCAL hDC := oPrinter:hDCPrn
+   LOCAL hDC
+#ifndef __GTK__
    LOCAL fontKoef
 #endif
    PRIVATE lAddMode := .F.
    PRIVATE aImgs := {}
+
+   IF ValType( oPrinter ) != "O"
+      RETURN .F.
+   ENDIF
+
+#ifdef __GTK__
+   hDC := oPrinter:hDC
+#else
+   hDC := oPrinter:hDCPrn
+#endif
 
    IF Empty( hDC )
       RETURN .F.
@@ -40,8 +60,6 @@ FUNCTION _hwr_PrintRpt
 #endif
    prnXCoef := ( aPrnCoors[ 1 ] / aPaintRep[ FORM_WIDTH ] ) / aPaintRep[ FORM_XKOEF ]
    prnYCoef := ( aPrnCoors[ 2 ] / aPaintRep[ FORM_HEIGHT ] ) / aPaintRep[ FORM_XKOEF ]
-   //hwg_writelog( str(aPrnCoors[2])+" / "+str(prnYCoef)+" / "+str(aPaintRep[FORM_XKOEF])+" // "+;
-   //   str(aPaintRep[FORM_HEIGHT]) +" / "+str(oPrinter:nHeight)+" / "+str(oPrinter:nHeight/aPaintRep[FORM_HEIGHT]) )
 
    hDCwindow := hwg_Getdc( Hwindow():GetMain():handle )
    aMetr := hwg_GetDeviceArea( hDCwindow )
@@ -75,7 +93,6 @@ FUNCTION _hwr_PrintRpt
             oFont:width, Round( oFont:height * fontKoef, 0 ), oFont:weight, ;
             oFont:charset, oFont:italic )
 #endif
-         //hwg_writelog( str(ofont:height)+" "+str(prnycoef)+" "+str(aPaintRep[ FORM_ITEMS, i, ITEM_GROUP ]:height) )
       ENDIF
    NEXT
 
@@ -83,17 +100,9 @@ FUNCTION _hwr_PrintRpt
    oPrinter:StartPage()
 
    FOR i := 1 TO Len( aPaintRep[FORM_ITEMS] )
-      //IF aPaintRep[FORM_ITEMS,i,ITEM_TYPE] != TYPE_BITMAP
-         hwg_Hwr_PrintItem( oPrinter, aPaintRep[FORM_ITEMS,i], prnXCoef, prnYCoef, 0, .F. )
-      //ENDIF
+      hwg_Hwr_PrintItem( oPrinter, aPaintRep[FORM_ITEMS,i], prnXCoef, prnYCoef, 0, .F. )
    NEXT
-   /*
-   FOR i := 1 TO Len( aPaintRep[FORM_ITEMS] )
-      IF aPaintRep[FORM_ITEMS,i,ITEM_TYPE] == TYPE_BITMAP
-         hwg_Hwr_PrintItem( oPrinter, aPaintRep[FORM_ITEMS,i], prnXCoef, prnYCoef, 0, .F. )
-      ENDIF
-   NEXT
-   */
+
    IF !Empty( aImgs )
       FOR i := 1 TO Len( aImgs )
          oPrinter:Bitmap( aImgs[i,1], aImgs[i,2], aImgs[i,3], aImgs[i,4], , aImgs[i,5], aImgs[i,6] )
@@ -116,3 +125,4 @@ FUNCTION _hwr_PrintRpt
    aImgs := Nil
 
    RETURN Nil
+

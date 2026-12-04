@@ -203,23 +203,35 @@ FUNCTION hwg_hwr_Close( aPaintRep )
 
 FUNCTION hwg_hwr_Print( aPaintRep, xPrn, lPreview )
 
-   LOCAL oPrinter := IIf( xPrn==Nil, HPrinter():New(xPrn), ;
-      Iif( Valtype(xPrn)=="O", xPrn, HPrinter():New(xPrn) ) )
+   LOCAL oPrinter
    LOCAL aPrnCoors, prnXCoef, prnYCoef
    LOCAL iItem, aItem, nLineStartY := 0, nLineHeight := 0, nPHStart := 0
    LOCAL iPH := 0, iSL := 0, iEL := 0, iPF := 0, iEPF := 0, iDF := 0
    LOCAL poz := 0, stroka, varName, varValue, i
    LOCAL oFont
    LOCAL lAddMode := .F., nYadd := 0, nEndList := 0
-#ifdef __GTK__
-   LOCAL hDC := oPrinter:hDC
-#else
-   LOCAL hDC := oPrinter:hDCPrn
-#endif
+   LOCAL hDC
 
    MEMVAR lFirst, lFinish, lLastCycle, oFontStandard
-   PRIVATE lFirst := .T., lFinish := .T., lLastCycle := .F.  //, aBitmaps := {}
+   PRIVATE lFirst := .T., lFinish := .T., lLastCycle := .F.
    PRIVATE aImgs := {}
+
+   IF ValType( xPrn ) == "O"
+      oPrinter := xPrn
+   ELSE
+      oPrinter := HPrinter():New( xPrn )
+   ENDIF
+
+   // Printer initialization failed or dialog was cancelled.
+   IF ValType( oPrinter ) != "O"
+      RETURN .F.
+   ENDIF
+
+#ifdef __GTK__
+   hDC := oPrinter:hDC
+#else
+   hDC := oPrinter:hDCPrn
+#endif
 
    IF Empty( hDC )
       RETURN .F.
