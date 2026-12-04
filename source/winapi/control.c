@@ -4364,9 +4364,49 @@ static HWG_PFN_SETPREFERREDAPPMODE   s_pfnSetPreferredAppMode   = NULL;
 typedef BOOL ( WINAPI * HWG_PFN_ALLOWDARKMODEFORWINDOW )( HWND, BOOL );
 static HWG_PFN_ALLOWDARKMODEFORWINDOW s_pfnAllowDarkModeForWindow = NULL;
 
+/*=============================================================================
+ * s_DarkModeSupported()
+ *
+ * The uxtheme ordinals above are undocumented and exist only on Windows 10
+ * 1809 (build 17763) and later.  On older Windows (7, 8.1, Server 2012 R2,
+ * early Windows 10) the same ordinals are missing or are other functions,
+ * and calling them corrupts the stack (application crashes at startup in
+ * HWG_INITPROC).  RtlGetVersion returns the real build number;
+ * GetVersionEx does not without a compatibility manifest.
+ *===========================================================================*/
+typedef LONG ( WINAPI * HWG_PFN_RTLGETVERSION )( OSVERSIONINFOW * );
+
+static BOOL s_DarkModeSupported( void )
+{
+      static int s_iSupported = -1;   /* -1 = not checked yet */
+
+      if( s_iSupported < 0 )
+      {
+            HMODULE hNtDll = GetModuleHandle( TEXT( "ntdll.dll" ) );
+            HWG_PFN_RTLGETVERSION pfnRtlGetVersion = NULL;
+            OSVERSIONINFOW osvi;
+            int iSupported = 0;
+
+            if( hNtDll )
+                  pfnRtlGetVersion = ( HWG_PFN_RTLGETVERSION )
+                  GetProcAddress( hNtDll, "RtlGetVersion" );
+            if( pfnRtlGetVersion )
+            {
+                  ZeroMemory( &osvi, sizeof( osvi ) );
+                  osvi.dwOSVersionInfoSize = sizeof( osvi );
+                  if( pfnRtlGetVersion( &osvi ) == 0 &&
+                        osvi.dwMajorVersion >= 10 && osvi.dwBuildNumber >= 17763 )
+                        iSupported = 1;
+            }
+            s_iSupported = iSupported;
+      }
+
+      return s_iSupported == 1;
+}
+
 static void s_LoadDarkModeProcs( void )
 {
-      if( s_hUxTheme )
+      if( s_hUxTheme || !s_DarkModeSupported() )
             return;
 
       s_hUxTheme = LoadLibrary( TEXT( "uxtheme.dll" ) );
@@ -4430,6 +4470,10 @@ BOOL hwg_should_apps_use_dark_mode( void )
 {
       static int s_iInitialized = 0;   /* 0 = not read yet, 1 = cached */
       static BOOL s_bResult     = FALSE;
+
+      /* No dark mode before Windows 10 1809: see s_DarkModeSupported(). */
+      if( !s_DarkModeSupported() )
+            return FALSE;
 
       /* Fast path: value already cached - return immediately. */
       if( s_iInitialized )

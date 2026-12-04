@@ -15,6 +15,15 @@
  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 */
 
+2026-12-04 10:09 UTC-0300  Jose Quintas  <jmcquintas@gmail.com>
+  * source\winapi\control.c
+    ! applications run again on Windows without dark mode support
+      (Windows 7, 8.1, Server 2012 R2, Windows 10 before 1809): they
+      crashed at startup in HWG_INITPROC
+    * dark mode is used only on Windows 10 1809 (build 17763) or later,
+      checked by RtlGetVersion; on older Windows the uxtheme ordinals
+      132/133/135/136 do not exist or are other functions
+
 2026-12-03 02:12 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
   * source/winapi/hprinter.prg
     + Added optional lFitWidth parameter to HPrinter:PrintDoc().
