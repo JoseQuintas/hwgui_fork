@@ -175,3 +175,30 @@ jobs:
          name: hwgui_hb32_mingw_1602
          path: c:\temp\hwgui_hb32_mingw_1602.7z
 #----------------------------
+
+#----------------------------
+# delete old runs of this workflow, keep the KEEP most recent successful ones (including the current one)
+
+  cleanup:
+    needs: Build
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+    - name: Delete old runs
+      env:
+         GH_TOKEN: ${{ github.token }}
+         KEEP: 5
+      run: |
+         n=1
+         gh run list --repo ${{ github.repository }} --workflow checkwindows.yml --limit 500 --json databaseId,status,conclusion --jq '.[] | "\(.databaseId) \(.status) \(.conclusion)"' |
+         while read id status conclusion; do
+            if [ "$id" = "${{ github.run_id }}" ] || [ "$status" != "completed" ]; then
+               continue
+            fi
+            if [ "$conclusion" = "success" ] && [ $n -lt $KEEP ]; then
+               n=$((n+1))
+               continue
+            fi
+            gh run delete "$id" --repo ${{ github.repository }}
+         done
