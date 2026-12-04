@@ -15,6 +15,12 @@
  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 */
 
+2026-12-04 10:34 UTC-0300  Jose Quintas  <jmcquintas@gmail.com>
+  * source\winapi\control.c
+    ! HWG_SETWINDOWTHEME() and HWG_OPENWINDOWTHEME() use hb_parstr_u16():
+      SetWindowTheme() and OpenThemeData() accept only wide strings, and
+      hwgui.hbp (without UNICODE) did not compile with gcc 14 or later
+
 2026-12-04 10:09 UTC-0300  Jose Quintas  <jmcquintas@gmail.com>
   * source\winapi\control.c
     ! applications run again on Windows without dark mode support

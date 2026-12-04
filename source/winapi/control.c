@@ -4288,8 +4288,9 @@ HB_FUNC( HWG_SETWINDOWTHEME )
 {
       HWND     hWnd   = ( HWND ) HB_PARHANDLE( 1 );
       void    *hApp   = NULL, *hId = NULL;
-      LPCTSTR  lpszApp = HB_PARSTR( 2, &hApp, NULL );
-      LPCTSTR  lpszId  = HB_PARSTR( 3, &hId,  NULL );
+      /* SetWindowTheme accepts only wide strings, with or without UNICODE */
+      LPCWSTR  lpszApp = ( LPCWSTR ) hb_parstr_u16( 2, HB_CDP_ENDIAN_NATIVE, &hApp, NULL );
+      LPCWSTR  lpszId  = ( LPCWSTR ) hb_parstr_u16( 3, HB_CDP_ENDIAN_NATIVE, &hId,  NULL );
       HRESULT  hr;
 
       hr = SetWindowTheme( hWnd, lpszApp, lpszId );
@@ -4316,7 +4317,8 @@ HB_FUNC( HWG_ISTHEMEDIALOGTEXTUREENABLED )
 HB_FUNC( HWG_OPENWINDOWTHEME )
 {
       void   *hCls    = NULL;
-      LPCTSTR lpszCls = HB_PARSTR( 2, &hCls, NULL );
+      /* OpenThemeData accepts only wide strings, with or without UNICODE */
+      LPCWSTR lpszCls = ( LPCWSTR ) hb_parstr_u16( 2, HB_CDP_ENDIAN_NATIVE, &hCls, NULL );
       HTHEME  h       = OpenThemeData( ( HWND ) HB_PARHANDLE( 1 ), lpszCls );
 
       hb_strfree( hCls );
