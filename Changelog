@@ -15,6 +15,16 @@
  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 */
 
+
+2026-12-04 21:35 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
+  * source/winapi/hcontrol.prg
+    ! Fixed overlapping text in transparent HStatic
+      controls when SetText() changes the caption.
+    ! Restore the parent background before repainting
+      transparent owner-draw labels.
+    ! Corrected SS_OWNERDRAW style detection.
+    * Preserved repaint optimization for unchanged text.
+
 2026-12-04 18:02 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
   * printrpt.prg
   * repexec.prg

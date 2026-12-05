@@ -552,25 +552,28 @@ METHOD Paint( hDC ) CLASS HStatic
 
 METHOD SetText( c ) CLASS HStatic
 
-   /* Avoid unnecessary repaints if the text did not change.
-    * This is critical for Browse interactions: moving the cursor
-    * re-evaluates the text block continuously, and we don't want
-    * to trigger a redraw on every navigation. */
+   /* Avoid unnecessary repaints if the text did not change. */
    IF ::title == c
       RETURN NIL
    ENDIF
 
    ::Super:SetText( c )
 
-   IF hwg_bitand( ::style, SS_OWNERDRAW ) != 0
-      /* Owner-draw SAY: RDW_NOERASE is the key to killing the flicker.
-       * It tells Windows not to fill the background before painting,
-       * because our Paint() method already handles the double buffering. */
-      hwg_Redrawwindow( ::handle, RDW_INVALIDATE + RDW_UPDATENOW + RDW_NOERASE )
-   ELSEIF hwg_bitand( ::extStyle, WS_EX_TRANSPARENT ) != 0
-      /* Transparent SAY: invalidate only the SAY's own rectangle. */
-      hwg_Invalidaterect( ::handle, 0, 0, 0, ::nWidth, ::nHeight )
-      hwg_Redrawwindow( ::handle, RDW_INVALIDATE + RDW_UPDATENOW + RDW_NOERASE )
+   IF hwg_bitand( ::extStyle, WS_EX_TRANSPARENT ) != 0
+
+      /* Restore the parent background before repainting
+       * transparent labels. */
+      ::Refresh()
+
+      hwg_Redrawwindow( ::handle, ;
+         RDW_INVALIDATE + RDW_UPDATENOW + RDW_NOERASE )
+
+   ELSEIF hwg_bitand( ::style, 0x1F ) == SS_OWNERDRAW
+
+      /* Owner-draw controls with their own background. */
+      hwg_Redrawwindow( ::handle, ;
+         RDW_INVALIDATE + RDW_UPDATENOW + RDW_NOERASE )
+
    ENDIF
 
    RETURN NIL
