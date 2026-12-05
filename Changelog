@@ -15,6 +15,14 @@
  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 */
 
+2026-12-04 22:15 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
+  * source/winapi/hedit.prg
+    ! Fixed persistent focus colors in GET controls
+      after returning from modal dialogs.
+    ! Prevented original colors from being overwritten
+      during reentrant WM_SETFOCUS events.
+    ! Added lFocusColor to track and restore the
+      original control colors on WM_KILLFOCUS.
 
 2026-12-04 21:35 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
   * source/winapi/hcontrol.prg

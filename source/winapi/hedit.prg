@@ -34,6 +34,7 @@ CLASS HEdit INHERIT HControl
    DATA bkeydown, bkeyup, bchange
    DATA aColorOld      INIT { 0,0 }
    DATA bColorBlock
+   DATA lFocusColor    INIT .F.
 
    DATA lNumInvert     INIT .F.
    DATA lClearType     INIT .F.   // Configuration: clear field on first typed digit (via ES_CLEARTYPE)
@@ -601,8 +602,12 @@ METHOD onEvent( msg, wParam, lParam ) CLASS HEdit
 
       IF lColorinFocus .OR. oParent:tColorinFocus >= 0 .OR. oParent:bColorinFocus >= 0 .OR. ::bColorBlock != Nil
 
-         ::aColorOld[1] := ::tcolor
-         ::aColorOld[2] := ::bcolor
+         /* Preserve original colors during focus reentrancy. */
+         IF !::lFocusColor
+            ::aColorOld[1] := ::tcolor
+            ::aColorOld[2] := ::bcolor
+            ::lFocusColor := .T.
+         ENDIF
 
          IF ::bColorBlock != Nil
             Eval( ::bColorBlock, Self )
@@ -630,9 +635,9 @@ METHOD onEvent( msg, wParam, lParam ) CLASS HEdit
 
    ELSEIF msg == WM_KILLFOCUS
 
-      oParent := hwg_getParentForm( Self )
-
-      IF lColorinFocus .OR. oParent:tColorinFocus >= 0 .OR. oParent:bColorinFocus >= 0 .OR. ::bColorBlock != Nil
+      /* Restore colors only when focus colors were applied. */
+      IF ::lFocusColor
+         ::lFocusColor := .F.
          ::Setcolor( ::aColorOld[1], ::aColorOld[2], .T. )
       ENDIF
 
