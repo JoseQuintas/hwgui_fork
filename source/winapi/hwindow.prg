@@ -733,12 +733,20 @@ STATIC FUNCTION onEraseBk( oWnd, hDC )
          hwg_Spreadbitmap( hDC, oWnd:oBmp:handle )
       ELSE
          aCoors := hwg_Getclientrect( oWnd:handle )
-         hwg_Drawbitmap( hDC, oWnd:oBmp:handle,, 0, 0, aCoors[3], aCoors[4] )
+         hwg_Drawbitmap( hDC, oWnd:oBmp:handle,, ;
+                         0, 0, aCoors[3], aCoors[4] )
       ENDIF
       RETURN 1
-   ELSEIF oWnd:brush != Nil .AND. oWnd:type != WND_MAIN
+
+   ELSEIF oWnd:brush != Nil .AND. ;
+          ( oWnd:type != WND_MAIN .OR. hwg_ShouldAppsUseDarkMode() )
+
       aCoors := hwg_Getclientrect( oWnd:handle )
-      hwg_Fillrect( hDC, aCoors[1], aCoors[2], aCoors[3] + 1, aCoors[4] + 1, oWnd:brush:handle )
+
+      hwg_Fillrect( hDC, aCoors[1], aCoors[2], ;
+                    aCoors[3] + 1, aCoors[4] + 1, ;
+                    oWnd:brush:handle )
+
       RETURN 1
    ENDIF
 

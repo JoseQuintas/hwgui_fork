@@ -15,6 +15,25 @@
  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 */
 
+2026-12-05 11:45 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
+   * source/winapi/hwindow.prg
+     ! Fixed main window background painting in Dark Mode.
+       The onEraseBk() function now uses the assigned background
+       brush for WND_MAIN when Windows Dark Mode is enabled.
+     * Preserved the original Light Mode behavior.
+   * /utils/agenda/agenda.prg
+     + Added automatic Windows Dark Mode support.
+     + Added adaptive color palette for the custom calendar.
+     ! Fixed opaque text backgrounds in calendar cells,
+       weekday headers and month navigation.
+     ! Fixed background and text colors in the main window
+       and appointment dialogs.
+     * Preserved original Light Mode colors, GTK4 compatibility
+       and all existing application functionality.
+   + /utils/agenda/agenda.hbp
+     + Added hbmk2 project file for building the agenda
+       utility with svg.hbc support.
+
 2026-12-05 02:10 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
    * source/winapi/hmonthc.prg
      + Added optional lSelectOnly parameter to HMonthCalendar:New().

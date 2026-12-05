@@ -37,21 +37,22 @@
 /* Colors, in WinAPI 0x00BBGGRR form.  The GTK4 backend normalises
  * them to Cairo-style RGB internally, so the same numeric values
  * work on both platforms. */
-#define AG_TITLE_BG   0x00E8D8B8
-#define AG_TITLE_TXT  0x00403010
-#define AG_WDAY_BG    0x00D8C8A8
-#define AG_WDAY_TXT   0x00605030
-#define AG_DAY_BG     0x00FFFFFF
-#define AG_OTHER_BG   0x00F2F2F2
-#define AG_WKND_BG    0x00F8F0E8
-#define AG_TODAY_BG   0x00D8FFD8
-#define AG_SEL_BG     0x00FFD8B0
-#define AG_DAY_TXT    0x00202020
-#define AG_OTHER_TXT  0x00B8B8B8
-#define AG_GRID_LINE  0x00C8C8C8
+#define AG_TITLE_BG   AgColor( 0x00E8D8B8, 0x00303030 )
+#define AG_TITLE_TXT  AgColor( 0x00403010, 0x00EBEBEB )
+#define AG_WDAY_BG    AgColor( 0x00D8C8A8, 0x003B3B3B )
+#define AG_WDAY_TXT   AgColor( 0x00605030, 0x00D0D0D0 )
+#define AG_DAY_BG     AgColor( 0x00FFFFFF, 0x00202020 )
+#define AG_OTHER_BG   AgColor( 0x00F2F2F2, 0x00292929 )
+#define AG_WKND_BG    AgColor( 0x00F8F0E8, 0x00303030 )
+#define AG_TODAY_BG   AgColor( 0x00D8FFD8, 0x00354D28 )
+#define AG_SEL_BG     AgColor( 0x00FFD8B0, 0x00784B24 )
+#define AG_DAY_TXT    AgColor( 0x00202020, 0x00EBEBEB )
+#define AG_OTHER_TXT  AgColor( 0x00B8B8B8, 0x00999999 )
+#define AG_GRID_LINE  AgColor( 0x00C8C8C8, 0x00454545 )
 #define AG_APPT_DOT   0x000000D0
-#define AG_NAV_TXT    0x00302010
+#define AG_NAV_TXT    AgColor( 0x00302010, 0x00EBEBEB )
 
+STATIC lAgDark := .F.
 STATIC oMain, oFont
 STATIC oAgenda
 STATIC oLbx
@@ -67,6 +68,8 @@ STATIC aCurAppts := {}
 FUNCTION Main()
 
    #ifdef __PLATFORM__WINDOWS
+      hwg_SetPreferredAppMode( 1 )
+      lAgDark := hwg_ShouldAppsUseDarkMode()
       PREPARE FONT oFont NAME "Segoe UI"  WIDTH 0 HEIGHT -16 WEIGHT 400
    #else
       PREPARE FONT oFont NAME "Noto Sans" WIDTH 0 HEIGHT -16 WEIGHT 400
@@ -82,7 +85,15 @@ FUNCTION Main()
    INIT WINDOW oMain MAIN ;
       TITLE "Agenda - HWGui" ;
       AT 100, 50 SIZE WIN_W, WIN_H ;
-      FONT oFont
+      FONT oFont ;
+      BACKCOLOR AgColor( 0x00FFFFFF, 0x00202020 )
+
+#ifdef __PLATFORM__WINDOWS
+   IF lAgDark
+      oMain:SetColor( hwg_DarkThemeColor( 1 ), hwg_DarkThemeColor( 0 ), .T. )
+      hwg_SetDarkTitleBar( oMain:handle, .T. )
+   ENDIF
+#endif
 
    /* Close the DBF when the window is destroyed.  The .T. return
     * value tells HWGui the close is allowed (see onDestroy in
@@ -580,6 +591,12 @@ STATIC FUNCTION EditApptDialog( oAppt, lIsNew )
       AT 0, 0 SIZE 460, 300 ;
       FONT oFont
 
+#ifdef __PLATFORM__WINDOWS
+   IF lAgDark
+      oDlg:SetColor( hwg_DarkThemeColor( 1 ), hwg_DarkThemeColor( 0 ), .T. )
+   ENDIF
+#endif
+
    @  20,  20 SAY "Date :" SIZE  80, 24
    @ 110,  20 SAY DToC( oAppt:dDate ) SIZE 320, 24
 
@@ -976,7 +993,8 @@ METHOD DrawCell( hDC, nIdx, dCell, lOther, lSel ) CLASS TAgendaEx
       aA    := ::GetApptsOfDay( dCell )
       nDotY := nT + 8
       FOR k := 1 TO Min( Len( aA ), 5 )
-         FillArea( hDC, nR - 9, nDotY, nR - 4, nDotY + 6, aA[k]:nColor )
+         FillArea( hDC, nR - 9, nDotY, nR - 4, nDotY + 6, IF( lAgDark .AND. aA[k]:nColor == AG_APPT_DOT, ;
+                      0x007070FF, aA[k]:nColor ) )
          nDotY += 8
       NEXT
    ENDIF
@@ -1163,6 +1181,10 @@ METHOD OnLButtonDblClick( nX, nY ) CLASS TAgendaEx
 /* Low-level drawing helpers                                          */
 /* ------------------------------------------------------------------ */
 
+STATIC FUNCTION AgColor( nLight, nDark )
+
+   RETURN IF( lAgDark, nDark, nLight )
+
 STATIC FUNCTION FillArea( hDC, nL, nT, nR, nB, nColor )
 
    hwg_FillRect( hDC, nL, nT, nR, nB, HBrush():Add( nColor ):handle )
@@ -1195,6 +1217,12 @@ STATIC FUNCTION DrawTextAt( hDC, cText, nL, nT, nR, nB, lCentered, nColor )
       nX := nL
       nY := nT
    ENDIF
+
+#ifdef __PLATFORM__WINDOWS
+   IF lAgDark
+      hwg_SetTransparentMode( hDC, .T. )
+   ENDIF
+#endif
 
    hwg_DrawText( hDC, cText, nX, nY, nR, nB, DT_LEFT + DT_SINGLELINE )
 
