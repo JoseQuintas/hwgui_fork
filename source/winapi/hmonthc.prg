@@ -25,8 +25,8 @@ CLASS HMonthCalendar INHERIT HControl
    DATA bChange
 
    METHOD New( oWndParent, nId, vari, nStyle, nLeft, nTop, nWidth, nHeight, ;
-               oFont, bInit, bChange, cTooltip, lNoToday, lNoTodayCircle, ;
-               lWeekNumbers )
+            oFont, bInit, bChange, cTooltip, lNoToday, lNoTodayCircle, ;
+            lWeekNumbers, lSelectOnly )
    METHOD Activate()
    METHOD Init()
    METHOD Value ( dValue ) SETGET
@@ -35,7 +35,7 @@ ENDCLASS
 
 METHOD New( oWndParent, nId, vari, nStyle, nLeft, nTop, nWidth, nHeight, ;
             oFont, bInit, bChange, cTooltip, lNoToday, lNoTodayCircle, ;
-            lWeekNumbers ) CLASS HMonthCalendar
+            lWeekNumbers, lSelectOnly ) CLASS HMonthCalendar
 
    nStyle := Hwg_BitOr( IIf( nStyle == Nil, 0, nStyle ), WS_TABSTOP )
    nStyle   += IIf( lNoToday == Nil.OR. ! lNoToday, 0, MCS_NOTODAY )
@@ -52,7 +52,10 @@ METHOD New( oWndParent, nId, vari, nStyle, nLeft, nTop, nWidth, nHeight, ;
 
    IF bChange != Nil
       ::oParent:AddEvent( MCN_SELECT, ::id, bChange, .T., "onChange" )
-      ::oParent:AddEvent( MCN_SELCHANGE, ::id, bChange, .T., "onChange" )
+
+      IF ! ( lSelectOnly == .T. )
+         ::oParent:AddEvent( MCN_SELCHANGE, ::id, bChange, .T., "onChange" )
+      ENDIF
    ENDIF
 
    ::Activate()

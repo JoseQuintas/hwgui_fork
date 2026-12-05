@@ -15,6 +15,17 @@
  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 */
 
+2026-12-05 02:10 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
+   * source/winapi/hmonthc.prg
+     + Added optional lSelectOnly parameter to HMonthCalendar:New().
+       Allows registering MCN_SELECT without MCN_SELCHANGE,
+       preserving backward compatibility.
+   * source/cross/hdrawncomb.prg
+     ! Fixed premature closing of the HDateSelect popup calendar
+       when navigating between months.
+     ! Fixed selection of the same day in a different month.
+     * Preserved existing GTK calendar behavior.
+
 2026-12-04 22:15 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
   * source/winapi/hedit.prg
     ! Fixed persistent focus colors in GET controls

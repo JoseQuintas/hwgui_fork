@@ -629,7 +629,11 @@ METHOD ListShow() CLASS HDrawnDate
       LOCAL dValue
       IF !Empty( oMC ) .AND. !Empty( oMC:handle )
          dValue := hwg_getmonthcalendardate( oMC:handle )
+      #ifdef __GTK__
          IF Day( dValue ) != Day( ::xValue )
+      #else
+         IF !Empty( dValue )
+      #endif
             ::Value := dValue
             IF !Empty( ::bChange )
                Eval( ::bChange )
@@ -679,8 +683,18 @@ METHOD ListShow() CLASS HDrawnDate
       SIZE nw, nh STYLE WND_NOTITLE + WND_NOSIZEBOX
 
    ::oList:bLostFocus := {||::ListHide()}
+#ifdef __GTK__
+
    @ 0, 0 MONTHCALENDAR oMC SIZE ::oList:nWidth, ::oList:nHeight INIT ::xValue ;
       ON CHANGE bChange FONT oFont
+
+#else
+
+   oMC := HMonthCalendar():New( ::oList, Nil, ::xValue, Nil, ;
+      0, 0, ::oList:nWidth, ::oList:nHeight, ;
+      oFont, Nil, bChange, Nil, Nil, Nil, Nil, .T. )
+
+#endif
 
 #ifdef __GTK__
    ACTIVATE DIALOG ::oList
