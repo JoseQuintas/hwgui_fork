@@ -15,6 +15,23 @@
  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 */
 
+2026-12-05 12:10 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
+   * agenda.prg
+     + Added internationalization support for seven languages:
+       English, Brazilian Portuguese, Spanish, French,
+       German, Russian and Esperanto.
+     + Added automatic Windows UI language detection using
+       hwg_GetSystemLang().
+     + Added locale detection on Linux.
+     + Added optional command-line language selection. agenda.exe ru // russian
+     + Added UTF-8 support for localized strings.
+     + Localized menus, buttons, dialogs, messages,
+       month names, weekdays and sample appointments.
+     ! Fixed calendar text background in Light Mode.
+     ! Improved localized calendar text alignment.
+     * Preserved existing Dark Mode, Light Mode,
+       GTK4 compatibility and DBF structure.
+
 2026-12-05 11:45 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
    * source/winapi/hwindow.prg
      ! Fixed main window background painting in Dark Mode.

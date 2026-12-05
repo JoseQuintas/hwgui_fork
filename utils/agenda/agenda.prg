@@ -52,6 +52,9 @@
 #define AG_APPT_DOT   0x000000D0
 #define AG_NAV_TXT    AgColor( 0x00302010, 0x00EBEBEB )
 
+REQUEST HB_CODEPAGE_UTF8EX
+
+STATIC nAgLang := 1
 STATIC lAgDark := .F.
 STATIC oMain, oFont
 STATIC oAgenda
@@ -65,7 +68,9 @@ STATIC aCurAppts := {}
 
 /* ------------------------------------------------------------------ */
 
-FUNCTION Main()
+FUNCTION Main( cLang )
+
+   AgInitLang( cLang )
 
    #ifdef __PLATFORM__WINDOWS
       hwg_SetPreferredAppMode( 1 )
@@ -77,13 +82,13 @@ FUNCTION Main()
 
    /* Open (and create if needed) the DBF before the window is built. */
    IF ! OpenAgendaDBF()
-      hwg_MsgStop( "Cannot open " + AGENDA_DBF + ".dbf" + Chr(10) + ;
-                   "Check write permission in the current folder." )
+      hwg_MsgStop( AgText( 23 ) + AGENDA_DBF + ".dbf" + Chr(10) + ;
+                   AgText( 24 ) )
       RETURN Nil
    ENDIF
 
    INIT WINDOW oMain MAIN ;
-      TITLE "Agenda - HWGui" ;
+      TITLE AgText( 15 ) ;
       AT 100, 50 SIZE WIN_W, WIN_H ;
       FONT oFont ;
       BACKCOLOR AgColor( 0x00FFFFFF, 0x00202020 )
@@ -102,28 +107,28 @@ FUNCTION Main()
 
    /* ---- Menu ---- */
    MENU OF oMain
-      MENU TITLE "&File"
-         MENUITEM "&New appointment..."   ACTION NewAppt()
-         MENUITEM "&Edit selected"        ACTION EditAppt()
-         MENUITEM "&Delete selected"      ACTION DelAppt()
+      MENU TITLE AgText( 1 )
+         MENUITEM AgText( 2 )   ACTION NewAppt()
+         MENUITEM AgText( 3 )   ACTION EditAppt()
+         MENUITEM AgText( 4 )   ACTION DelAppt()
          SEPARATOR
-         MENUITEM "E&xit"                 ACTION oMain:Close()
+         MENUITEM AgText( 5 )   ACTION oMain:Close()
       ENDMENU
-      MENU TITLE "&View"
-         MENUITEM "&Today"                ACTION oAgenda:GotoToday()
+      MENU TITLE AgText( 6 )
+         MENUITEM AgText( 7 )   ACTION oAgenda:GotoToday()
          SEPARATOR
-         MENUITEM "&Previous month"       ACTION oAgenda:PrevMonth()
-         MENUITEM "&Next month"           ACTION oAgenda:NextMonth()
+         MENUITEM AgText( 8 )   ACTION oAgenda:PrevMonth()
+         MENUITEM AgText( 9 )   ACTION oAgenda:NextMonth()
          SEPARATOR
-         MENUITEM "&Add sample data"      ACTION AddSamples()
-         MENUITEM "&Clear all"            ACTION ClearAll()
+         MENUITEM AgText( 10 )  ACTION AddSamples()
+         MENUITEM AgText( 11 )  ACTION ClearAll()
       ENDMENU
-      MENU TITLE "&Help"
+      MENU TITLE AgText( 12 )
          #ifdef __PLATFORM__WINDOWS
-            MENUITEM "&About..." ACTION hwg_MsgInfo( "Agenda Demo" + Chr(10) + ;
+            MENUITEM AgText( 13 ) ACTION hwg_MsgInfo( AgText( 14 ) + Chr(10) + ;
                                           "HWGui + WinAPI" )
          #else
-            MENUITEM "&About..." ACTION hwg_MsgInfo( "Agenda Demo" + Chr(10) + ;
+            MENUITEM AgText( 13 ) ACTION hwg_MsgInfo( AgText( 14 ) + Chr(10) + ;
                                           "HWGui + GTK4" )
          #endif
       ENDMENU
@@ -133,19 +138,19 @@ FUNCTION Main()
    oAgenda := TAgendaEx():New( oMain, 10, 10, 520, 580, Date() )
 
    /* ---- Navigation buttons ---- */
-   @ 550,  10 BUTTON "< Month" SIZE  80, 32 OF oMain ;
+   @ 550,  10 BUTTON AgText( 16 ) SIZE  80, 32 OF oMain ;
         ON CLICK { || oAgenda:PrevMonth() }
-   @ 640,  10 BUTTON "Month >" SIZE  80, 32 OF oMain ;
+   @ 640,  10 BUTTON AgText( 17 ) SIZE  80, 32 OF oMain ;
         ON CLICK { || oAgenda:NextMonth() }
-   @ 550,  50 BUTTON "Today"   SIZE 170, 32 OF oMain ;
+   @ 550,  50 BUTTON AgText( 18 )   SIZE 170, 32 OF oMain ;
         ON CLICK { || oAgenda:GotoToday() }
 
    /* ---- CRUD buttons ---- */
-   @ 550,  90 BUTTON "New"     SIZE  80, 32 OF oMain ;
+   @ 550,  90 BUTTON AgText( 19 )     SIZE  80, 32 OF oMain ;
         ON CLICK { || NewAppt() }
-   @ 640,  90 BUTTON "Edit"    SIZE  80, 32 OF oMain ;
+   @ 640,  90 BUTTON AgText( 20 )    SIZE  80, 32 OF oMain ;
         ON CLICK { || EditAppt() }
-   @ 550, 128 BUTTON "Delete"  SIZE 170, 32 OF oMain ;
+   @ 550, 128 BUTTON AgText( 21 )  SIZE 170, 32 OF oMain ;
         ON CLICK { || DelAppt() }
 
    /* ---- Appointment list ----
@@ -153,7 +158,7 @@ FUNCTION Main()
     * The ITEMS clause is mandatory: without it the #xcommand parser
     * does not bind oLbx to the object and the variable stays NIL.
     */
-   @ 550, 170 SAY "Appointments:" OF oMain SIZE 200, 22
+   @ 550, 170 SAY AgText( 22 ) OF oMain SIZE 200, 22
    @ 550, 195 LISTBOX oLbx ITEMS {} SIZE 250, 385 OF oMain ;
         ON DBLCLICK { || EditAppt() }
 
@@ -405,11 +410,11 @@ STATIC FUNCTION AddApptEx( oAppt )
 STATIC FUNCTION AddSamples()
 
    AddApptEx( TAppointment():New( Date(),   "09:00", 60, ;
-               "Daily standup", "Room 1" ) )
+               AgText( 25 ), AgText( 26 ) ) )
    AddApptEx( TAppointment():New( Date(),   "14:00", 90, ;
-               "Client lunch",  "Restaurant" ) )
+               AgText( 27 ),  AgText( 28 ) ) )
    AddApptEx( TAppointment():New( Date()+1, "10:30", 30, ;
-               "Team call",     "" ) )
+               AgText( 29 ),     "" ) )
 
    ShowAppts( oAgenda:dSelected )
 
@@ -419,7 +424,7 @@ STATIC FUNCTION AddSamples()
 
 STATIC FUNCTION ClearAll()
 
-   IF ! hwg_MsgYesNo( "Clear all appointments?" )
+   IF ! hwg_MsgYesNo( AgText( 30 ) )
       RETURN Nil
    ENDIF
 
@@ -472,7 +477,7 @@ STATIC FUNCTION SelectedIndex()
 
 STATIC FUNCTION OnDayDblClick( dDay )
 
-   IF hwg_MsgYesNo( "Create a new appointment on " + DToC( dDay ) + "?" )
+   IF hwg_MsgYesNo( AgText( 31 ) + DToC( dDay ) + "?" )
       NewApptOn( dDay )
    ENDIF
 
@@ -508,13 +513,13 @@ STATIC FUNCTION EditAppt()
    LOCAL nPos, oAppt
 
    IF Empty( aCurAppts )
-      hwg_MsgInfo( "No appointments to edit on this day." )
+      hwg_MsgInfo( AgText( 32 ) )
       RETURN Nil
    ENDIF
 
    nPos := SelectedIndex()
    IF nPos < 1 .OR. nPos > Len( aCurAppts )
-      hwg_MsgInfo( "Select an appointment first." )
+      hwg_MsgInfo( AgText( 33 ) )
       RETURN Nil
    ENDIF
 
@@ -537,19 +542,19 @@ STATIC FUNCTION DelAppt()
    LOCAL nPos, oAppt
 
    IF Empty( aCurAppts )
-      hwg_MsgInfo( "No appointments to delete on this day." )
+      hwg_MsgInfo( AgText( 34 ) )
       RETURN Nil
    ENDIF
 
    nPos := SelectedIndex()
    IF nPos < 1 .OR. nPos > Len( aCurAppts )
-      hwg_MsgInfo( "Select an appointment first." )
+      hwg_MsgInfo( AgText( 33 ) )
       RETURN Nil
    ENDIF
 
    oAppt := aCurAppts[ nPos ]
 
-   IF ! hwg_MsgYesNo( "Delete '" + oAppt:cTitle + "' at " + oAppt:cTime + "?" )
+   IF ! hwg_MsgYesNo( AgText( 35 ) + oAppt:cTitle + AgText( 36 ) + oAppt:cTime + "?" )
       RETURN Nil
    ENDIF
 
@@ -585,7 +590,7 @@ STATIC FUNCTION EditApptDialog( oAppt, lIsNew )
    LOCAL cTitle := oAppt:cTitle
    LOCAL cDesc  := oAppt:cDescription
    LOCAL lOK    := .F.
-   LOCAL cCaption := IF( lIsNew, "New appointment", "Edit appointment" )
+   LOCAL cCaption := IF( lIsNew, AgText( 37 ), AgText( 38 ) )
 
    INIT DIALOG oDlg TITLE cCaption ;
       AT 0, 0 SIZE 460, 300 ;
@@ -597,23 +602,23 @@ STATIC FUNCTION EditApptDialog( oAppt, lIsNew )
    ENDIF
 #endif
 
-   @  20,  20 SAY "Date :" SIZE  80, 24
+   @  20,  20 SAY AgText( 39 ) SIZE  80, 24
    @ 110,  20 SAY DToC( oAppt:dDate ) SIZE 320, 24
 
-   @  20,  60 SAY "Time :" SIZE  80, 24
+   @  20,  60 SAY AgText( 40 ) SIZE  80, 24
    @ 110,  60 GET oGetTime VAR cTime SIZE 110, 28
 
-   @  20, 100 SAY "Title:" SIZE  80, 24
+   @  20, 100 SAY AgText( 41 ) SIZE  80, 24
    @ 110, 100 GET oGetTitle VAR cTitle SIZE 320, 28
 
-   @  20, 140 SAY "Notes:" SIZE  80, 24
+   @  20, 140 SAY AgText( 42 ) SIZE  80, 24
    @ 110, 140 GET oGetDesc  VAR cDesc SIZE 320, 28
 
-   @ 140, 220 BUTTON "OK"     SIZE 90, 34 ;
+   @ 140, 220 BUTTON AgText( 43 )     SIZE 90, 34 ;
         ON CLICK { || SaveDialog( oAppt, cTime, cTitle, cDesc, @lOK ), ;
                        IF( lOK, oDlg:Close(), Nil ) }
 
-   @ 250, 220 BUTTON "Cancel" SIZE 90, 34 ;
+   @ 250, 220 BUTTON AgText( 44 ) SIZE 90, 34 ;
         ON CLICK { || oDlg:Close() }
 
    ACTIVATE DIALOG oDlg CENTER
@@ -626,13 +631,13 @@ STATIC FUNCTION SaveDialog( oAppt, cTime, cTitle, cDesc, lOK )
 
    cTitle := AllTrim( cTitle )
    IF Empty( cTitle )
-      hwg_MsgInfo( "Title is required." )
+      hwg_MsgInfo( AgText( 45 ) )
       RETURN Nil
    ENDIF
 
    cTime := AllTrim( cTime )
    IF ! IsValidTime( cTime )
-      hwg_MsgInfo( "Time must be in HH:MM format (00:00 to 23:59)." )
+      hwg_MsgInfo( AgText( 46 ) )
       RETURN Nil
    ENDIF
 
@@ -787,7 +792,7 @@ METHOD New( oParent, nX, nY, nW, nH, dInit ) CLASS TAgendaEx
 
    ::dSelected  := d0
    ::dViewFirst := d0 - Day( d0 ) + 1
-   ::aDayNames  := { "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat" }
+   ::aDayNames  := AgDayNames()
    ::aAppts     := {}
 
 #ifdef __PLATFORM__WINDOWS
@@ -888,9 +893,7 @@ METHOD FirstCellDate() CLASS TAgendaEx
 
 METHOD MonthLabel() CLASS TAgendaEx
 
-   LOCAL aM := { "January", "February", "March",     "April",    ;
-                 "May",     "June",     "July",      "August",   ;
-                 "September","October","November",  "December" }
+   LOCAL aM := AgMonthNames()
 
    RETURN aM[ Month( ::dViewFirst ) ] + " / " + ;
           StrZero( Year( ::dViewFirst ), 4 )
@@ -1209,7 +1212,7 @@ STATIC FUNCTION DrawTextAt( hDC, cText, nL, nT, nR, nB, lCentered, nColor )
    ENDIF
 
    IF lCentered
-      nTW := Len( cText ) * 9
+      nTW := hb_ULen( cText ) * 9
       nTH := 18
       nX  := nL + Int( ( nR - nL - nTW ) / 2 )
       nY  := nT + Int( ( nB - nT - nTH ) / 2 )
@@ -1219,11 +1222,128 @@ STATIC FUNCTION DrawTextAt( hDC, cText, nL, nT, nR, nB, lCentered, nColor )
    ENDIF
 
 #ifdef __PLATFORM__WINDOWS
-   IF lAgDark
-      hwg_SetTransparentMode( hDC, .T. )
-   ENDIF
+   hwg_SetTransparentMode( hDC, .T. )
 #endif
 
+#ifdef __PLATFORM__WINDOWS
+   IF lCentered
+      hwg_DrawText( hDC, cText, nL, nT, nR, nB, DT_CENTER + DT_VCENTER + DT_SINGLELINE )
+   ELSE
+      hwg_DrawText( hDC, cText, nX, nY, nR, nB, DT_LEFT + DT_SINGLELINE )
+   ENDIF
+#else
    hwg_DrawText( hDC, cText, nX, nY, nR, nB, DT_LEFT + DT_SINGLELINE )
+#endif
 
    RETURN Nil
+
+/* ------------------------------------------------------------------ */
+/* Localization: en, pt-br, es, fr, de, ru, eo                         */
+/* ------------------------------------------------------------------ */
+
+STATIC FUNCTION AgInitLang( cLang )
+
+   LOCAL aLang := { "en", "pt-br", "es", "fr", "de", "ru", "eo" }
+   LOCAL nLang
+
+   hb_cdpSelect( "UTF8EX" )
+   IF Empty( cLang )
+#ifdef __PLATFORM__WINDOWS
+      cLang := hwg_GetSystemLang()
+#else
+      cLang := GetEnv( "LC_ALL" )
+      IF Empty( cLang )
+         cLang := GetEnv( "LC_MESSAGES" )
+      ENDIF
+      IF Empty( cLang )
+         cLang := GetEnv( "LANG" )
+      ENDIF
+#endif
+   ENDIF
+   cLang := Lower( StrTran( AllTrim( cLang ), "_", "-" ) )
+   cLang := Left( cLang, 2 )
+   IF cLang == "pt"
+      cLang := "pt-br"
+   ENDIF
+   nLang := AScan( aLang, {|c| c == cLang } )
+   nAgLang := IF( nLang > 0, nLang, 1 )
+
+   RETURN Nil
+
+STATIC FUNCTION AgText( nText )
+
+   STATIC aText := { ;
+      { "&File", "&Arquivo", "&Archivo", "&Fichier", "&Datei", "&Файл", "&Dosiero" }, ;
+      { "&New appointment...", "&Novo compromisso...", "&Nueva cita...", "&Nouveau rendez-vous...", "&Neuer Termin...", "&Новая встреча...", "&Nova rendevuo..." }, ;
+      { "&Edit selected", "&Editar selecionado", "&Editar selección", "&Modifier la sélection", "&Auswahl bearbeiten", "&Изменить выбранное", "&Redakti elektitan" }, ;
+      { "&Delete selected", "&Excluir selecionado", "&Eliminar selección", "&Supprimer la sélection", "Auswahl &löschen", "&Удалить выбранное", "&Forigi elektitan" }, ;
+      { "E&xit", "&Sair", "&Salir", "&Quitter", "&Beenden", "&Выход", "&Eliri" }, ;
+      { "&View", "&Exibir", "&Ver", "&Affichage", "&Ansicht", "&Вид", "&Vido" }, ;
+      { "&Today", "&Hoje", "&Hoy", "&Aujourd’hui", "&Heute", "&Сегодня", "&Hodiaŭ" }, ;
+      { "&Previous month", "Mês &anterior", "Mes &anterior", "Mois &précédent", "&Voriger Monat", "&Предыдущий месяц", "&Antaŭa monato" }, ;
+      { "&Next month", "&Próximo mês", "Mes &siguiente", "Mois &suivant", "&Nächster Monat", "&Следующий месяц", "&Sekva monato" }, ;
+      { "&Add sample data", "Adicionar &exemplos", "Añadir &ejemplos", "Ajouter des &exemples", "&Beispieldaten hinzufügen", "&Добавить примеры", "Aldoni &ekzemplojn" }, ;
+      { "&Clear all", "&Limpar tudo", "&Borrar todo", "&Tout effacer", "&Alles löschen", "&Очистить всё", "&Forigi ĉion" }, ;
+      { "&Help", "A&juda", "A&yuda", "A&ide", "&Hilfe", "&Справка", "&Helpo" }, ;
+      { "&About...", "&Sobre...", "&Acerca de...", "À &propos...", "&Über...", "&О программе...", "&Pri..." }, ;
+      { "Agenda Demo", "Demonstração da agenda", "Demostración de agenda", "Démo de l’agenda", "Kalender-Demo", "Демонстрация календаря", "Agendo-demo" }, ;
+      { "Agenda - HWGui", "Agenda - HWGui", "Agenda - HWGui", "Agenda - HWGui", "Kalender - HWGui", "Календарь - HWGui", "Agendo - HWGui" }, ;
+      { "< Month", "< Mês", "< Mes", "< Mois", "< Monat", "< Месяц", "< Monato" }, ;
+      { "Month >", "Mês >", "Mes >", "Mois >", "Monat >", "Месяц >", "Monato >" }, ;
+      { "Today", "Hoje", "Hoy", "Aujourd’hui", "Heute", "Сегодня", "Hodiaŭ" }, ;
+      { "New", "Novo", "Nueva", "Nouveau", "Neu", "Новая", "Nova" }, ;
+      { "Edit", "Editar", "Editar", "Modifier", "Ändern", "Изменить", "Redakti" }, ;
+      { "Delete", "Excluir", "Eliminar", "Supprimer", "Löschen", "Удалить", "Forigi" }, ;
+      { "Appointments:", "Compromissos:", "Citas:", "Rendez-vous :", "Termine:", "Встречи:", "Rendevuoj:" }, ;
+      { "Cannot open ", "Não foi possível abrir ", "No se puede abrir ", "Impossible d’ouvrir ", "Datei kann nicht geöffnet werden: ", "Не удалось открыть ", "Ne eblas malfermi " }, ;
+      { "Check write permission in the current folder.", "Verifique a permissão de escrita na pasta atual.", "Compruebe los permisos de escritura de la carpeta actual.", "Vérifiez les droits d’écriture du dossier actuel.", "Prüfen Sie die Schreibrechte im aktuellen Ordner.", "Проверьте права записи в текущей папке.", "Kontrolu la skribpermeson en la aktuala dosierujo." }, ;
+      { "Daily standup", "Reunião diária", "Reunión diaria", "Réunion quotidienne", "Tägliche Besprechung", "Ежедневная встреча", "Ĉiutaga kunveno" }, ;
+      { "Room 1", "Sala 1", "Sala 1", "Salle 1", "Raum 1", "Комната 1", "Ĉambro 1" }, ;
+      { "Client lunch", "Almoço com cliente", "Almuerzo con cliente", "Déjeuner client", "Kundenessen", "Обед с клиентом", "Tagmanĝo kun kliento" }, ;
+      { "Restaurant", "Restaurante", "Restaurante", "Restaurant", "Restaurant", "Ресторан", "Restoracio" }, ;
+      { "Team call", "Chamada da equipe", "Llamada del equipo", "Appel d’équipe", "Team-Anruf", "Звонок команды", "Teama voko" }, ;
+      { "Clear all appointments?", "Excluir todos os compromissos?", "¿Eliminar todas las citas?", "Supprimer tous les rendez-vous ?", "Alle Termine löschen?", "Удалить все встречи?", "Ĉu forigi ĉiujn rendevuojn?" }, ;
+      { "Create a new appointment on ", "Criar um compromisso em ", "¿Crear una cita el ", "Créer un rendez-vous le ", "Neuen Termin erstellen am ", "Создать встречу на ", "Ĉu krei rendevuon je " }, ;
+      { "No appointments to edit on this day.", "Nenhum compromisso para editar neste dia.", "No hay citas para editar este día.", "Aucun rendez-vous à modifier ce jour.", "Keine Termine an diesem Tag zum Bearbeiten.", "Нет встреч для изменения в этот день.", "Neniu rendevuo redaktebla ĉi-tage." }, ;
+      { "Select an appointment first.", "Selecione um compromisso primeiro.", "Seleccione primero una cita.", "Sélectionnez d’abord un rendez-vous.", "Wählen Sie zuerst einen Termin.", "Сначала выберите встречу.", "Unue elektu rendevuon." }, ;
+      { "No appointments to delete on this day.", "Nenhum compromisso para excluir neste dia.", "No hay citas para eliminar este día.", "Aucun rendez-vous à supprimer ce jour.", "Keine Termine an diesem Tag zum Löschen.", "Нет встреч для удаления в этот день.", "Neniu rendevuo forigebla ĉi-tage." }, ;
+      { "Delete '", "Excluir '", "¿Eliminar '", "Supprimer '", "Löschen: '", "Удалить '", "Ĉu forigi '" }, ;
+      { "' at ", "' às ", "' a las ", "' à ", "' um ", "' в ", "' je " }, ;
+      { "New appointment", "Novo compromisso", "Nueva cita", "Nouveau rendez-vous", "Neuer Termin", "Новая встреча", "Nova rendevuo" }, ;
+      { "Edit appointment", "Editar compromisso", "Editar cita", "Modifier le rendez-vous", "Termin bearbeiten", "Изменить встречу", "Redakti rendevuon" }, ;
+      { "Date :", "Data:", "Fecha:", "Date :", "Datum:", "Дата:", "Dato:" }, ;
+      { "Time :", "Hora:", "Hora:", "Heure :", "Uhrzeit:", "Время:", "Horo:" }, ;
+      { "Title:", "Título:", "Título:", "Titre :", "Titel:", "Тема:", "Titolo:" }, ;
+      { "Notes:", "Notas:", "Notas:", "Notes :", "Notizen:", "Заметки:", "Notoj:" }, ;
+      { "OK", "OK", "OK", "OK", "OK", "ОК", "Bone" }, ;
+      { "Cancel", "Cancelar", "Cancelar", "Annuler", "Abbrechen", "Отмена", "Nuligi" }, ;
+      { "Title is required.", "O título é obrigatório.", "El título es obligatorio.", "Le titre est obligatoire.", "Ein Titel ist erforderlich.", "Необходимо указать тему.", "Titolo estas deviga." }, ;
+      { "Time must be in HH:MM format (00:00 to 23:59).", "A hora deve estar no formato HH:MM (00:00 a 23:59).", "La hora debe tener formato HH:MM (00:00 a 23:59).", "L’heure doit être au format HH:MM (00:00 à 23:59).", "Uhrzeit im Format HH:MM (00:00 bis 23:59) eingeben.", "Время должно быть в формате ЧЧ:ММ (00:00–23:59).", "La horo devas esti en formato HH:MM (00:00 ĝis 23:59)." } }
+
+   RETURN aText[ nText, nAgLang ]
+
+STATIC FUNCTION AgDayNames()
+
+   STATIC aNames := { ;
+      { "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat" }, ;
+      { "Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb" }, ;
+      { "Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb" }, ;
+      { "Dim", "Lun", "Mar", "Mer", "Jeu", "Ven", "Sam" }, ;
+      { "So", "Mo", "Di", "Mi", "Do", "Fr", "Sa" }, ;
+      { "Вс", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб" }, ;
+      { "Dim", "Lun", "Mar", "Mer", "Ĵaŭ", "Ven", "Sab" } }
+
+   RETURN AClone( aNames[ nAgLang ] )
+
+STATIC FUNCTION AgMonthNames()
+
+   STATIC aNames := { ;
+      { "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December" }, ;
+      { "Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro" }, ;
+      { "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre" }, ;
+      { "Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre" }, ;
+      { "Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember" }, ;
+      { "Январь", "Февраль", "Март", "Апрель", "Май", "Июнь", "Июль", "Август", "Сентябрь", "Октябрь", "Ноябрь", "Декабрь" }, ;
+      { "Januaro", "Februaro", "Marto", "Aprilo", "Majo", "Junio", "Julio", "Aŭgusto", "Septembro", "Oktobro", "Novembro", "Decembro" } }
+
+   RETURN AClone( aNames[ nAgLang ] )
