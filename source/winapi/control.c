@@ -2413,6 +2413,21 @@ LRESULT APIENTRY EditSubclassProc( HWND hWnd, UINT message,
       PHB_ITEM pObject;
       WNDPROC pOld = wpOrigEditProc;
 
+      /* Cancel stale mouse capture after a modal dialog. */
+      if( message == WM_MOUSEMOVE &&
+            GetCapture() == hWnd &&
+            !( wParam & MK_LBUTTON ) &&
+            !( GetAsyncKeyState( VK_LBUTTON ) & 0x8000 ) )
+      {
+            SendMessage( hWnd, WM_CANCELMODE, 0, 0 );
+
+            if( GetCapture() == hWnd )
+                  ReleaseCapture();
+
+            if( !IsWindow( hWnd ) )
+                  return 0;
+      }
+
       if( message == WM_SHOWWINDOW && wParam )
       {
             SetWindowPos( hWnd, NULL, 0, 0, 0, 0,

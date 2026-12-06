@@ -15,6 +15,14 @@
  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 */
 
+2026-12-06 13:48 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
+  * source/winapi/control.c
+    ! EditSubclassProc(): Fixed stale mouse capture in EDIT controls
+      after returning from modal dialogs.
+      Cancel pending mouse selection and release capture on WM_MOUSEMOVE
+      when the left mouse button is no longer pressed.
+      Normal text selection and mouse dragging are preserved.
+
 2026-12-05 12:10 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
    * agenda.prg
      + Added internationalization support for seven languages:
