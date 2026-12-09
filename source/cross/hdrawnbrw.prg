@@ -972,6 +972,16 @@ METHOD End() CLASS HDrawnBrw
    FOR i := 1 TO Len( arr )
       ::pBrushes[arr[i]]:Release()
    NEXT
+   hb_hClear( ::pBrushes )
+   IF ::oPenSep != Nil
+      ::oPenSep:Release()
+      ::oPenSep := Nil
+   ENDIF
+   IF ::oPenBorder != Nil
+      ::oPenBorder:Release()
+      ::oPenBorder := Nil
+   ENDIF
+   ::Super:End()
    RETURN Nil
 
 CLASS HBrwCol INHERIT HObject

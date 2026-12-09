@@ -76,17 +76,11 @@ METHOD New( oParent, nId, value, bAction, lOnce ) CLASS HTimer
 
 METHOD Interval( n ) CLASS HTimer
 
-   LOCAL nOld := ::value, nId
+   LOCAL nOld := ::value
 
-   IF n != Nil
-      IF n > 0
-         nId := TIMER_FIRST_ID
-         DO WHILE AScan( ::aTimers, { |o| o:id == nId } ) !=  0
-            nId ++
-         ENDDO
-         ::id := nId
-         ::tag := hwg_SetTimer( ::id, ::value := n )
-      ENDIF
+   IF n != Nil .AND. n > 0 .AND. !Empty( ::tag )
+      hwg_KillTimer( ::tag )
+      ::tag := hwg_SetTimer( ::id, ::value := n )
    ENDIF
 
    RETURN nOld
@@ -95,12 +89,14 @@ METHOD End() CLASS HTimer
 
    LOCAL i
 
-   //hwg_KillTimer( ::tag )
+   IF !Empty( ::tag )
+      hwg_KillTimer( ::tag )
+      ::tag := 0
+   ENDIF
    ::bAction := Nil
-   i := Ascan( ::aTimers, { |o|o:id == ::id } )
+   i := Ascan( ::aTimers, { |o| o == Self } )
    IF i != 0
-      ADel( ::aTimers, i )
-      ASize( ::aTimers, Len( ::aTimers ) - 1 )
+      hb_ADel( ::aTimers, i, .T. )
    ENDIF
 
    RETURN Nil
@@ -121,12 +117,15 @@ FUNCTION hwg_TimerProc( idTimer )
 
    RETURN 0
 
-FUNCTION hwg_ReleaseTimers()
-   LOCAL oTimer, i
+FUNCTION hwg_ReleaseTimers( oParent )
 
-   For i := 1 TO Len( HTimer():aTimers )
-      oTimer := HTimer():aTimers[i]
-      hwg_KillTimer( oTimer:tag )
+   LOCAL i, oTimer, aTimers := HTimer():aTimers
+
+   FOR i := Len( aTimers ) TO 1 STEP -1
+      oTimer := aTimers[i]
+      IF oParent == Nil .OR. oTimer:oParent == oParent
+         oTimer:End()
+      ENDIF
    NEXT
 
    RETURN Nil

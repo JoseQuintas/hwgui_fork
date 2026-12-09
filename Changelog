@@ -15,6 +15,25 @@
  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 */
 
+2026-12-09 20:32 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
+  * source/cross/hbincnt.prg
+    ! Close the previous resource container after opening a replacement.
+  * source/cross/hdrawn.prg
+  * source/cross/hdrawnbrw.prg
+  * source/cross/hdrawncomb.prg
+    ! Release brushes and pens when drawn controls are deleted or
+      closed. Preserve temporary detachment for reusable popups.
+  * source/gtk4/window.c
+    ! Free GTK top-level window lists after focus and window lookups.
+  * source/gtk4/hbrowse.prg
+    ! Paint per-cell background colors without retaining cached
+      brushes. Release temporary selection brushes and browse pens.
+  * source/gtk4/htimer.prg
+  * source/gtk4/hdialog.prg
+  * source/gtk4/hwindow.prg
+    ! Cancel GLib sources when timers end or change interval.
+      Cancel all timers owned by a window on close.
+
 2026-12-09 18:58 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
   * hwguiGTK4.hbc
     ! Link libm for GTK4 applications on Unix. Warnings remain fatal

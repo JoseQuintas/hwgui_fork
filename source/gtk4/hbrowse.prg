@@ -580,6 +580,19 @@ METHOD End() CLASS HBrowse
       ::brushSel := Nil
    ENDIF
 
+   IF ::oPenSep != Nil
+      ::oPenSep:Release()
+      ::oPenSep := Nil
+   ENDIF
+   IF ::oPenHdr != Nil
+      ::oPenHdr:Release()
+      ::oPenHdr := Nil
+   ENDIF
+   IF ::oPen3d != Nil
+      ::oPen3d:Release()
+      ::oPen3d := Nil
+   ENDIF
+
    RETURN Nil
 
 METHOD InitBrw( nType )  CLASS HBrowse
@@ -1200,7 +1213,7 @@ METHOD LineOut( nstroka, vybfld, hDC, lSelected, lClear ) CLASS HBrowse
    LOCAL oBrushLine := iif( lSelected, ::brushSel, ::brush )
    LOCAL oBrushSele := iif( vybfld >= 1, HBrush():Add( ::htbColor ), Nil )
    LOCAL lColumnFont := .F.
-   LOCAL aCores, oColumn, oCB, aCB, block
+   LOCAL aCores, oColumn, oCB, aCB, block, oCellBrush
 
    x := ::x1
    IF lClear == Nil ; lClear := .F. ; ENDIF
@@ -1225,10 +1238,6 @@ METHOD LineOut( nstroka, vybfld, hDC, lSelected, lClear ) CLASS HBrowse
                oColumn:tColor := aCores[1]
                oColumn:bColor := aCores[2]
             ENDIF
-            oColumn:brush := HBrush():Add( oColumn:bColor   )
-         ENDIF
-         IF oColumn:bColor != Nil .AND. oColumn:brush == Nil
-            oColumn:brush := HBrush():Add( oColumn:bColor )
          ENDIF
 
          xSize := oColumn:width
@@ -1251,9 +1260,14 @@ METHOD LineOut( nstroka, vybfld, hDC, lSelected, lClear ) CLASS HBrowse
             ELSEIF ::oStyleCell != Nil
                ::oStyleCell:Draw( hDC, x, y1, x2, y2 )
             ELSE
-               hBReal := iif( oColumn:brush != Nil, ;
-                  oColumn:brush:handle, iif( vybfld == i, oBrushSele, oBrushLine ):handle )
-               hwg_Fillrect( hDC, x, y1, x2, y2, hBReal )
+               oCellBrush := oColumn:brush
+               IF oColumn:bColor != Nil .AND. ( oColumn:bColorBlock != Nil .OR. oCellBrush == Nil )
+                  hwg_Fillrectalpha( hDC, x, y1, x2, y2, oColumn:bColor, 1 )
+               ELSE
+                  hBReal := iif( oCellBrush != Nil, oCellBrush, ;
+                     iif( vybfld == i .AND. oBrushSele != Nil, oBrushSele, oBrushLine ) ):handle
+                  hwg_Fillrect( hDC, x, y1, x2, y2, hBReal )
+               ENDIF
             ENDIF
             IF !lClear
                IF oColumn:aBitmaps != Nil .AND. !Empty( oColumn:aBitmaps )
@@ -1313,6 +1327,10 @@ METHOD LineOut( nstroka, vybfld, hDC, lSelected, lClear ) CLASS HBrowse
       IF lColumnFont
          hwg_Selectobject( hDC, ::oFont:handle )
       ENDIF
+   ENDIF
+
+   IF oBrushSele != Nil
+      oBrushSele:Release()
    ENDIF
 
    RETURN Nil

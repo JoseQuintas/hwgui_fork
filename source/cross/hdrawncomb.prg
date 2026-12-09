@@ -226,7 +226,7 @@ METHOD ListHide() CLASS HDrawnCombo
       ::hBitmapList := Nil
       o:bPaint := Nil
       o:lHide := .T.
-      o:Delete()
+      o:Delete( .T. )
       RETURN .T.
    }
 

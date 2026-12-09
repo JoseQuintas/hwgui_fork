@@ -39,7 +39,7 @@ STATIC aMessModalDlg := { ;
 
 STATIC FUNCTION onDestroy( oDlg )
 
-   LOCAL i, lRes
+   LOCAL lRes
 
    IF oDlg:lClosing
       RETURN .F.
@@ -54,9 +54,7 @@ STATIC FUNCTION onDestroy( oDlg )
       oDlg:bDestroy := Nil
    ENDIF
 
-   IF ( i := Ascan( HTimer():aTimers,{ |o|hwg_Isptreq( o:oParent:handle,oDlg:handle ) } ) ) != 0
-      HTimer():aTimers[i]:End()
-   ENDIF
+   hwg_ReleaseTimers( oDlg )
 
    oDlg:Super:onEvent( WM_DESTROY )
    HDialog():DelItem( oDlg, oDlg:lModal )

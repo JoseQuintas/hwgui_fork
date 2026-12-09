@@ -377,6 +377,8 @@ METHOD GetType( cObjName )
 
 FUNCTION hwg_SetResContainer( cName )
 
+   LOCAL oNew
+
    // Returns .T., if container is opened successfully
 
    IF Empty( cName )
@@ -389,9 +391,13 @@ FUNCTION hwg_SetResContainer( cName )
          RETURN .T.
       ENDIF
    ELSE
-      IF Empty( oResCnt := HBinC():Open( cName ) )
+      IF Empty( oNew := HBinC():Open( cName ) )
          RETURN .F.
       ENDIF
+      IF !Empty( oResCnt )
+         oResCnt:Close()
+      ENDIF
+      oResCnt := oNew
    ENDIF
 
    RETURN .T.

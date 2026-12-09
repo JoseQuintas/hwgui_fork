@@ -92,7 +92,7 @@ FUNCTION hwg_HideHidden( oWnd )
 
 STATIC FUNCTION onDestroy( oWnd )
 
-   LOCAL i, lRes
+   LOCAL lRes
 
    IF oWnd:bDestroy != Nil
       IF ValType( lRes := Eval( oWnd:bDestroy, oWnd ) ) == "L" .AND. !lRes
@@ -103,9 +103,7 @@ STATIC FUNCTION onDestroy( oWnd )
    IF __ObjHasMsg( oWnd, "HACCEL" ) .AND. oWnd:hAccel != Nil
       hwg_Destroyacceleratortable( oWnd:hAccel )
    ENDIF
-   IF ( i := Ascan( HTimer():aTimers,{ |o|hwg_Isptreq( o:oParent:handle,oWnd:handle ) } ) ) != 0
-      HTimer():aTimers[i]:End()
-   ENDIF
+   hwg_ReleaseTimers( oWnd )
    oWnd:Super:onEvent( WM_DESTROY )
    HWindow():DelItem( oWnd )
 

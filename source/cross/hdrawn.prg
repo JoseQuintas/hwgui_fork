@@ -46,7 +46,7 @@ CLASS HDrawn INHERIT HObject
 
    METHOD New( oWndParent, nLeft, nTop, nWidth, nHeight, tcolor, bColor, aStyles, ;
       title, oFont, bPaint, bClick, bChgState )
-   METHOD Delete()
+   METHOD Delete( lDetach )
    METHOD GetParentBoard()
    METHOD GetByPos( xPos, yPos, oBoard )
    METHOD GetByState( nState, aDrawn, block, lAll )
@@ -63,7 +63,7 @@ CLASS HDrawn INHERIT HObject
    METHOD onButtonDbl( xPos, yPos )  VIRTUAL
    METHOD onKey( msg, wParam, lParam ) VIRTUAL
    METHOD onKillFocus()  VIRTUAL
-   METHOD End()          VIRTUAL
+   METHOD End()
 
 ENDCLASS
 
@@ -92,13 +92,29 @@ METHOD New( oWndParent, nLeft, nTop, nWidth, nHeight, tcolor, bColor, aStyles, ;
 
    RETURN Self
 
-METHOD Delete() CLASS HDrawn
+METHOD End() CLASS HDrawn
+
+   IF ::oPen != Nil
+      ::oPen:Release()
+      ::oPen := Nil
+   ENDIF
+   IF ::oBrush != Nil
+      ::oBrush:Release()
+      ::oBrush := Nil
+   ENDIF
+
+   RETURN Nil
+
+METHOD Delete( lDetach ) CLASS HDrawn
 
    LOCAL i
 
    FOR i := Len( ::oParent:aDrawn ) TO 1 STEP -1
       IF ::oParent:aDrawn[i] == Self
          ::oParent:aDrawn := hb_ADel( ::oParent:aDrawn, i, .T. )
+         IF Empty( lDetach )
+            ::End()
+         ENDIF
          EXIT
       ENDIF
    NEXT
@@ -222,7 +238,7 @@ METHOD Paint( hDC ) CLASS HDrawn
    /* FIX: was 'FOR i := 1 TO Len(::aDrawn) ... NEXT', which snapshots the
     * upper bound once. If a child's Paint() call causes it to remove
     * itself from ::aDrawn (HDrawnTT does exactly this in its own Paint()
-    * via ::Delete() when hiding), the array shrinks and every element
+    * via ::Delete( .T. ) when hiding), the array shrinks and every element
     * after it shifts down one slot - so the FOR loop's next iteration
     * skips over whichever sibling just shifted into the current index,
     * silently missing its paint for this frame. Rewritten as a DO WHILE
@@ -426,7 +442,7 @@ METHOD New( oWndParent, title, tcolor, bColor, oFont ) CLASS HDrawnTT
    ::aMargin[2] := 2
    ::Super:New( oWndParent:oParent, 0, 0, 0, 0, Iif( Empty(tcolor),::tColorDef,tcolor ), ;
       Iif( Empty(bcolor),::bColorDef,bcolor ),, title, Iif( Empty(oFont), ::oFontDef, oFont ) )
-   ::Delete()
+   ::Delete( .T. )
    IF !Empty( title )
       oWndParent:cTooltip := title
    ENDIF

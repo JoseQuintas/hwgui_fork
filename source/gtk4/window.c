@@ -501,23 +501,25 @@ static HB_LONG ToKey( HB_LONG a, HB_LONG b )
 
 static void hwg_maybe_quit_main_loop( GtkWidget *just_closed )
 {
-    GList    *tops;
+    GList    *tops, *item;
     gboolean  bOther = FALSE;
 
     if( hMainWindow == NULL || just_closed == NULL ||
         just_closed != GTK_WIDGET( hMainWindow ) )
         return;
 
-    for( tops = gtk_window_list_toplevels(); tops; tops = tops->next )
+    tops = gtk_window_list_toplevels();
+    for( item = tops; item; item = item->next )
     {
-        if( tops->data == (gpointer) just_closed )
+        if( item->data == (gpointer) just_closed )
             continue;
-        if( GTK_IS_WINDOW( tops->data ) )
+        if( GTK_IS_WINDOW( item->data ) )
         {
             bOther = TRUE;
             break;
         }
     }
+    g_list_free( tops );
 
     if( !bOther && s_MainLoop && g_main_loop_is_running( s_MainLoop ) )
         g_main_loop_quit( s_MainLoop );
@@ -1185,19 +1187,21 @@ static gboolean cb_close_request( GtkWindow *window, gpointer user_data )
 
     if( bClose )
     {
-        GList    *tops;
+        GList    *tops, *item;
         gboolean  bOther = FALSE;
 
-        for( tops = gtk_window_list_toplevels(); tops; tops = tops->next )
+        tops = gtk_window_list_toplevels();
+        for( item = tops; item; item = item->next )
         {
-            if( tops->data == (gpointer) window )
+            if( item->data == (gpointer) window )
                 continue;
-            if( GTK_IS_WINDOW( tops->data ) )
+            if( GTK_IS_WINDOW( item->data ) )
             {
                 bOther = TRUE;
                 break;
             }
         }
+        g_list_free( tops );
 
         if( !bOther && s_MainLoop && g_main_loop_is_running( s_MainLoop ) )
             g_main_loop_quit( s_MainLoop );
@@ -1494,7 +1498,9 @@ GtkWidget * GetActiveWindow( void )
         }
     }
 
-    return ( pList ) ? pList->data : NULL;
+    GtkWidget *active = pList ? pList->data : NULL;
+    g_list_free( pL );
+    return active;
 }
 
 /*
@@ -1631,8 +1637,12 @@ HB_FUNC( HWG_GTK_INIT )
 
 HB_FUNC( HWG_GTK_EXIT )
 {
-    if( gtk_window_list_toplevels() != NULL )
+    GList *tops = gtk_window_list_toplevels();
+    if( tops )
+    {
+        g_list_free( tops );
         return;
+    }
 
     if( s_MainLoop && g_main_loop_is_running( s_MainLoop ) )
         g_main_loop_quit( s_MainLoop );
@@ -2080,6 +2090,8 @@ HB_FUNC( HWG_SETFOCUS )
             handle = gtk_root_get_focus( root );
     }
 
+    g_list_free( top_levels );
+
     if( hObj && G_IS_OBJECT( hObj ) && !hwg_is_dead( hObj ) )
     {
         if( g_object_get_data( hObj, "window" ) )
@@ -2131,6 +2143,7 @@ HB_FUNC( HWG_GETFOCUS )
             focus = gtk_root_get_focus( root );
     }
 
+    g_list_free( tops );
     HB_RETHANDLE( focus );
 }
 
