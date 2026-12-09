@@ -115,11 +115,10 @@ METHOD New( oWndParent, nId, aStyles, nLeft, nTop, nWidth, nHeight,   ;
             HBitmap():AddFile( Iif( ::cPath != Nil,::cPath + bmp,bmp ) ) )
       ENDIF
 
-      // --- NEW: Invert the icon if the system theme is dark ---
-      IF ::oBitmap != Nil .AND. hwg_ShouldAppsUseDarkMode()
+      IF ::oBitmap != Nil .AND. hwg_ShouldAppsUseDarkMode() .AND. ;
+            ( !__objHasMsg( ::oBitmap, "LAUTOINVERT" ) .OR. ::oBitmap:lAutoInvert )
          hwg_InvertPixbuf( ::oBitmap:handle )
       ENDIF
-      // --------------------------------------------------------
 
       IF ::oBitmap != Nil .AND. lTr != Nil .AND. lTr
          ::lTransp := .T.
@@ -191,6 +190,9 @@ METHOD onEvent( msg, wParam, lParam )  CLASS HOwnButton
          ENDIF
      ENDIF
 
+   ELSEIF msg == WM_SETFOCUS .OR. msg == WM_KILLFOCUS
+      hwg_Redrawwindow( ::handle )
+
    ELSEIF msg == WM_DESTROY
       ::End()
    ENDIF
@@ -214,7 +216,7 @@ METHOD Paint() CLASS HOwnButton
 
    LOCAL hDC := hwg_Getdc( ::handle )
    LOCAL aCoors, aMetr, x1, y1, x2, y2, n
-   LOCAL nwidthb  && for ::widthb
+   LOCAL nBitmapWidth, nBitmapHeight, lFlatHighlight, oFocusPen
 
    aCoors := hwg_Getclientrect( ::handle )
 
@@ -224,15 +226,7 @@ METHOD Paint() CLASS HOwnButton
             Iif( ::state == OBTN_PRESSED, Iif( n > 1, 2, 1 ), 1 ) )
       ::aStyle[n]:Draw( hDC, 0, 0, aCoors[3], aCoors[4] )
 
-   ELSEIF ::lFlat
-      IF ::state == OBTN_NORMAL
-         hwg_Drawbutton( hDC, aCoors[1], aCoors[2], aCoors[3], aCoors[4], 0 )
-      ELSEIF ::state == OBTN_MOUSOVER
-         hwg_Drawbutton( hDC, aCoors[1], aCoors[2], aCoors[3], aCoors[4], 1 )
-      ELSEIF ::state == OBTN_PRESSED
-         hwg_Drawbutton( hDC, aCoors[1], aCoors[2], aCoors[3], aCoors[4], 2 )
-      ENDIF
-   ELSE
+   ELSEIF !::lFlat
       IF ::state == OBTN_NORMAL
          hwg_Drawbutton( hDC, aCoors[1], aCoors[2], aCoors[3], aCoors[4], 5 )
       ELSEIF ::state == OBTN_PRESSED
@@ -241,30 +235,35 @@ METHOD Paint() CLASS HOwnButton
    ENDIF
 
    IF !Empty( ::brush )
-      hwg_Fillrect( hDC, aCoors[ 1 ] + 2, aCoors[ 2 ] + 2, aCoors[ 3 ] - 2, aCoors[ 4 ] - 2, ::brush:handle )
+      IF ::lFlat .AND. Empty( ::aStyle )
+         hwg_Fillrect( hDC, aCoors[1], aCoors[2], aCoors[3], aCoors[4], ::brush:handle )
+      ELSE
+         hwg_Fillrect( hDC, aCoors[ 1 ] + 2, aCoors[ 2 ] + 2, aCoors[ 3 ] - 2, aCoors[ 4 ] - 2, ::brush:handle )
+      ENDIF
+   ENDIF
+
+   lFlatHighlight := ::lFlat .AND. Empty( ::aStyle ) .AND. ;
+      ( ::state == OBTN_MOUSOVER .OR. ::state == OBTN_PRESSED .OR. ;
+        hwg_Isptreq( ::handle, hwg_Getfocus() ) )
+   IF lFlatHighlight
+      oFocusPen := HPen():Add( BS_SOLID, 1, hwg_GetThemeColors()[ iif( ::state == OBTN_PRESSED, 4, 8 ) ] )
+      hwg_Rectangle( hDC, 1, 1, aCoors[3] - 2, aCoors[4] - 2, oFocusPen:handle )
+      oFocusPen:Release()
    ENDIF
 
    IF ::oBitmap != Nil
-      IF ::widthb == Nil .OR. ::widthb == 0
-         ::widthb := ::oBitmap:nWidth
-         ::heightb := ::oBitmap:nHeight
-      ENDIF
-      * DF7BE bugfix: crashes here at bitmap resource, so added this:
-      IF ::widthb == NIL
-         nwidthb := 0
-      ELSE
-         nwidthb := ::widthb
-      ENDIF
+      nBitmapWidth := Iif( HB_ISNUMERIC( ::widthb ) .AND. ::widthb > 0, ::widthb, ::oBitmap:nWidth )
+      nBitmapHeight := Iif( HB_ISNUMERIC( ::heightb ) .AND. ::heightb > 0, ::heightb, ::oBitmap:nHeight )
 
       x1 := Iif( ::xb != Nil .AND. ::xb != 0, ::xb, ;
-         Round( ( aCoors[3] - aCoors[1] - nwidthb ) / 2, 0 ) )
+         Round( ( aCoors[3] - aCoors[1] - nBitmapWidth ) / 2, 0 ) )
       y1 := Iif( ::yb != Nil .AND. ::yb != 0, ::yb, ;
-         Round( ( aCoors[4] - aCoors[2] - nwidthb ) / 2, 0 ) )
+         Round( ( aCoors[4] - aCoors[2] - nBitmapHeight ) / 2, 0 ) )
       IF ::lEnabled
          IF ::lTransp
-            hwg_Drawtransparentbitmap( hDC, ::oBitmap:handle, x1, y1, ::trColor )
+            hwg_Drawtransparentbitmap( hDC, ::oBitmap:handle, x1, y1, ::trColor, nBitmapWidth, nBitmapHeight )
          ELSE
-            hwg_Drawbitmap( hDC, ::oBitmap:handle, , x1, y1 )
+            hwg_Drawbitmap( hDC, ::oBitmap:handle, , x1, y1, nBitmapWidth, nBitmapHeight )
          ENDIF
       ELSE
          hwg_Drawgraybitmap( hDC, ::oBitmap:handle, x1, y1 )

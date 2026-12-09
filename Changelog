@@ -15,6 +15,36 @@
  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 */
 
+2026-12-09 18:07 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
+  * source/gtk4/menu_c.c
+    + Added menu font configuration through HWG_SETMENUFONT().
+  * source/gtk4/drawwidg.prg
+    ! Render SVG bitmap resources at the requested dimensions and reuse
+      cached bitmaps only for matching sizes.
+    + Allow bitmap objects to opt out of dark mode color inversion.
+  * source/gtk4/hownbtn.prg
+    ! Honor requested bitmap dimensions when drawing owner buttons.
+    ! Preserve the background of flat buttons and draw a border for
+      focus, hover and press. Respect bitmap color inversion settings.
+  * source/gtk4/control.c
+    + Use GTK theme view colors when available, with the existing
+      light and dark palettes as fallback.
+  * source/gtk4/hbrowse.prg
+    ! Use theme colors for the default foreground and empty grid area.
+    ! Parent inline editors to the browse container and retain the
+      existing placement for tab pages.
+    ! Dispatch position changes after painting so callbacks can update
+      neighboring controls safely.
+  * source/gtk4/hdialog.prg
+    ! Resolve close requests against active dialogs, ignore repeated
+      close requests and preserve the exit callback's veto.
+  * include/hwgtk4.h
+  * source/gtk4/misc.c
+  * source/gtk4/window.c
+    ! Guard against presenting destroyed dialogs and clear modal loop
+      state on exit.
+    ! Use weak widget references when dispatching posted messages.
+
 2026-12-06 13:48 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
   * source/winapi/control.c
     ! EditSubclassProc(): Fixed stale mouse capture in EDIT controls

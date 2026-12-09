@@ -315,22 +315,22 @@ static void hwg_arm_swallow_enter( void )
 
 static gboolean hwg_is_toplevel( GtkWidget *w )
 {
-    GList    *tops;
-    gboolean  found = FALSE;
+    GList *tops;
+    gboolean found;
 
     if( !w )
         return FALSE;
 
-    for( tops = gtk_window_list_toplevels(); tops; tops = tops->next )
-    {
-        if( tops->data == (gpointer) w )
-        {
-            found = TRUE;
-            break;
-        }
-    }
-
+    tops = gtk_window_list_toplevels();
+    found = g_list_find( tops, w ) != NULL;
+    g_list_free( tops );
     return found;
+}
+
+gboolean hwg_can_show_widget( GtkWidget *widget )
+{
+    return !hwg_is_dead( (GObject *) widget ) && GTK_IS_WIDGET( widget ) &&
+           ( !GTK_IS_WINDOW( widget ) || hwg_is_toplevel( widget ) );
 }
 
 
@@ -1812,7 +1812,7 @@ HB_FUNC( HWG_ACTIVATEDIALOG )
     gboolean    bModal;
     GMainLoop  *dialogLoop;
 
-    if( !widget || !GTK_IS_WINDOW( widget ) )
+    if( !hwg_is_toplevel( widget ) || hwg_is_dead( (GObject *) widget ) )
         return;
 
     bModal = ( HB_ISNIL( 2 ) || !hb_parl( 2 ) );
@@ -1820,16 +1820,23 @@ HB_FUNC( HWG_ACTIVATEDIALOG )
     if( bModal )
     {
         gtk_window_set_modal( GTK_WINDOW( widget ), TRUE );
-        if( parent && GTK_IS_WINDOW( parent ) )
+        if( hwg_is_toplevel( (GtkWidget *) parent ) && !hwg_is_dead( (GObject *) parent ) )
             gtk_window_set_transient_for( GTK_WINDOW( widget ), parent );
 
+        g_object_ref( widget );
         dialogLoop = g_main_loop_new( NULL, FALSE );
         g_object_set_data( G_OBJECT( widget ), "hwg_dialog_loop", dialogLoop );
 
         gtk_window_present( GTK_WINDOW( widget ) );
-        g_main_loop_run( dialogLoop );
+        /* Presenting the dialog can run callbacks that close it. */
+        if( hwg_can_show_widget( widget ) )
+            g_main_loop_run( dialogLoop );
+
+        if( g_object_get_data( G_OBJECT( widget ), "hwg_dialog_loop" ) == dialogLoop )
+            g_object_set_data( G_OBJECT( widget ), "hwg_dialog_loop", NULL );
 
         g_main_loop_unref( dialogLoop );
+        g_object_unref( widget );
         hwg_arm_swallow_enter();
     }
     else
@@ -2077,7 +2084,7 @@ HB_FUNC( HWG_SETFOCUS )
     {
         if( g_object_get_data( hObj, "window" ) )
         {
-            if( GTK_IS_WINDOW( hObj ) )
+            if( hwg_is_toplevel( (GtkWidget *) hObj ) )
                 gtk_window_present( GTK_WINDOW( hObj ) );
         }
         else if( GTK_IS_WIDGET( hObj ) )
@@ -2475,7 +2482,7 @@ HB_FUNC( HWG_PAINTWINDOW )
  *  after the current signal handler returns.
  * ===================================================================== */
 typedef struct {
-    GtkWidget *widget;
+    GWeakRef   widget;
     HB_LONG    p1;    /* msg    */
     HB_LONG    p2;    /* wParam */
     HB_LONG    p3;    /* lParam */
@@ -2484,14 +2491,9 @@ typedef struct {
 static gboolean hwg_postmessage_idle( gpointer data )
 {
     HWG_POSTMSG_CTX *ctx = (HWG_POSTMSG_CTX *) data;
+    GObject *widget = g_weak_ref_get( &ctx->widget );
 
-    /* The widget may have been destroyed between the PostMessage()
-     * call and the idle firing; the "dead" flag is set by
-     * cb_window_destroyed() and HWG_DESTROYWINDOW, so we can safely
-     * skip the dispatch in that case. */
-    if( ctx->widget && G_IS_OBJECT( ctx->widget ) &&
-        GTK_IS_WIDGET( ctx->widget ) &&
-        !hwg_is_dead( (GObject*) ctx->widget ) )
+    if( widget && !hwg_is_dead( widget ) )
     {
         char key[48];
         g_snprintf( key, sizeof( key ), "hwg-pending-msg-%ld", (long) ctx->p1 );
@@ -2499,11 +2501,13 @@ static gboolean hwg_postmessage_idle( gpointer data )
          * itself posts the same message again (Paint() re-arming a
          * follow-up WM_PAINT, say), that new post must not be
          * silently dropped as a false duplicate of this one. */
-        g_object_set_data( (GObject*) ctx->widget, key, NULL );
+        g_object_set_data( widget, key, NULL );
 
-        hwg_dispatch_onevent( ctx->widget, ctx->p1, ctx->p2, ctx->p3 );
+        hwg_dispatch_onevent( GTK_WIDGET( widget ), ctx->p1, ctx->p2, ctx->p3 );
     }
 
+    g_clear_object( &widget );
+    g_weak_ref_clear( &ctx->widget );
     g_free( ctx );
     return G_SOURCE_REMOVE;
 }
@@ -2543,7 +2547,7 @@ HB_FUNC( HWG_POSTMESSAGE )
     g_object_set_data( (GObject*) widget, key, GINT_TO_POINTER( 1 ) );
 
     ctx = g_new0( HWG_POSTMSG_CTX, 1 );
-    ctx->widget = widget;
+    g_weak_ref_init( &ctx->widget, G_OBJECT( widget ) );
     ctx->p1     = p1;
     ctx->p2     = hb_parnl( 3 );
     ctx->p3     = hb_parnl( 4 );

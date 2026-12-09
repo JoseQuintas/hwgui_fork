@@ -35,6 +35,8 @@
 #include "dbstruct.ch"
 #include "hbclass.ch"
 
+#define WM_HWG_BROWSE_POS_CHANGED  0x8051
+
 #ifndef WM_MOUSEWHEEL
 #define WM_MOUSEWHEEL 522
 #endif
@@ -244,6 +246,8 @@ METHOD New( lType, oWndParent, nId, nStyle, nLeft, nTop, nWidth, nHeight, oFont,
       bInit, bSize, bPaint, bEnter, bGfocus, bLfocus, lNoVScroll, ;
       lNoBorder, lAppend, lAutoedit, bUpdate, bKeyDown, bPosChg, lMultiSelect, bRClick ) CLASS HBrowse
 
+   LOCAL aTheme
+
    /* GTK SCROLL FIX: Force both WS_VSCROLL and WS_HSCROLL to enable vertical
       and horizontal bars. */
    nStyle := Hwg_BitOr( iif( nStyle == Nil,0,nStyle ), WS_CHILD + WS_VISIBLE +  ;
@@ -271,8 +275,9 @@ METHOD New( lType, oWndParent, nId, nStyle, nLeft, nTop, nWidth, nHeight, oFont,
       ::aSelected := {}
    ENDIF
 
-   ::tcolor := 0
-   ::bcolor := hwg_ColorC2N( "FFFFFF" )
+   aTheme := hwg_GetThemeColors( ::oParent:handle )
+   ::bcolor := aTheme[1]
+   ::tcolor := aTheme[2]
    ::tcolorSel := ::httColor := hwg_ColorC2N( "FFFFFF" )
    ::bcolorSel := hwg_ColorC2N( "808080" )
    ::htbColor := 2896388
@@ -308,6 +313,13 @@ METHOD onEvent( msg, wParam, lParam )  CLASS HBrowse
    LOCAL aCoors, retValue := - 1
 
    IF ::active .AND. !Empty( ::aColumns )
+
+      IF msg == WM_HWG_BROWSE_POS_CHANGED
+         IF ::bPosChanged != Nil
+            Eval( ::bPosChanged, Self, ::nCurrent )
+         ENDIF
+         RETURN 0
+      ENDIF
 
       IF ::bOther != NIL
          IF ValType( retValue := Eval( ::bOther, Self, msg, wParam, lParam ) ) != "N"
@@ -949,7 +961,8 @@ METHOD Paint()  CLASS HBrowse
    IF ::recCurr != tmp
       ::recCurr := tmp
       IF ::bPosChanged != Nil
-         Eval( ::bPosChanged, Self, ::nCurrent )
+         /* Let GTK finish drawing before the callback updates other widgets. */
+         hwg_PostMessage( ::area, WM_HWG_BROWSE_POS_CHANGED, 0, 0 )
       ENDIF
    ENDIF
 
@@ -1958,7 +1971,7 @@ METHOD MouseWheel()  CLASS HBrowse
 METHOD Edit( wParam ) CLASS HBrowse
 
    LOCAL fipos, lRes, x1, y1, fif, nWidth, rowPos, lAppM := ::lAppMode
-   LOCAL oColumn, type
+   LOCAL oColumn, type, oEditorParent := ::oParent
    LOCAL mvarbuff, bMemoMod, owb1, owb2, oModDlg, bclsbutt
    LOCAL lSaveMem
 
@@ -2018,6 +2031,7 @@ METHOD Edit( wParam ) CLASS HBrowse
          x1 := x1 + ::nLeft
 
          IF __objHasMethod( ::oParent, "GetActivePage" )
+           oEditorParent := ::oParent:oParent
            y1 += ::oParent:nTop + 5
            x1 += ::oParent:nLeft + 5
 
@@ -2028,7 +2042,7 @@ METHOD Edit( wParam ) CLASS HBrowse
 
         IF type <> "M"
             @ x1, y1 GET ::oGet VAR ::varbuf      ;
-               OF  ::oParent:oParent ;
+               OF oEditorParent ;
                SIZE nWidth, ::height + 1      ;
                STYLE ES_AUTOHSCROLL           ;
                FONT ::oFont                   ;

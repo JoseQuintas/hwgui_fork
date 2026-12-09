@@ -41,8 +41,14 @@ STATIC FUNCTION onDestroy( oDlg )
 
    LOCAL i, lRes
 
+   IF oDlg:lClosing
+      RETURN .F.
+   ENDIF
+   oDlg:lClosing := .T.
+
    IF oDlg:bDestroy != Nil
       IF ValType( lRes := Eval( oDlg:bDestroy, oDlg ) ) == "L" .AND. !lRes
+         oDlg:lClosing := .F.
          RETURN .F.
       ENDIF
       oDlg:bDestroy := Nil
@@ -53,7 +59,7 @@ STATIC FUNCTION onDestroy( oDlg )
    ENDIF
 
    oDlg:Super:onEvent( WM_DESTROY )
-   HDialog():DelItem( oDlg, .T. )
+   HDialog():DelItem( oDlg, oDlg:lModal )
 
    /*
     * REMOVED: hwg_gtk_exit() was quitting s_MainLoop (the application
@@ -85,7 +91,8 @@ CLASS HDialog INHERIT HWindow
    DATA lExitOnEsc   INIT .T. // Set it to False, if dialog shouldn't be ended after pressing ESC key
    DATA oIcon, oBmp
    DATA xResourceID
-   DATA lModal
+   DATA lModal INIT .F.
+   DATA lClosing INIT .F.
 
    METHOD New( lType, nStyle, x, y, width, height, cTitle, oFont, bInit, bExit, bSize, ;
       bPaint, bGfocus, bLfocus, bOther, lClipper, oBmp, oIcon, lExitOnEnter, nHelpId, xResourceID, lExitOnEsc, bColor )
@@ -283,7 +290,15 @@ METHOD DelItem( oWnd, lModal ) CLASS HDialog
 
 METHOD FindDialog( hWnd ) CLASS HDialog
 
-   RETURN hwg_Getwindowobject( hWnd )
+   LOCAL i
+
+   i := Ascan( ::aModalDialogs, { |o| hwg_Isptreq( o:handle, hWnd ) } )
+   IF i > 0
+      RETURN ::aModalDialogs[i]
+   ENDIF
+
+   i := Ascan( ::aDialogs, { |o| hwg_Isptreq( o:handle, hWnd ) } )
+   RETURN Iif( i == 0, Nil, ::aDialogs[i] )
 
 METHOD GetActive() CLASS HDialog
 
@@ -404,11 +419,12 @@ FUNCTION hwg_EndDialog( handle )
    LOCAL oDlg
 
    IF handle == Nil
-      IF ( oDlg := Atail( HDialog():aModalDialogs ) ) == Nil
-         RETURN Nil
-      ENDIF
+      oDlg := Atail( HDialog():aModalDialogs )
    ELSE
-      oDlg := hwg_Getwindowobject( handle )
+      oDlg := HDialog():FindDialog( handle )
+   ENDIF
+   IF oDlg == Nil
+      RETURN Nil
    ENDIF
 
    IF !onDestroy( oDlg )

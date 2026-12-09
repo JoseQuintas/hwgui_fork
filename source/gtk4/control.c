@@ -3064,8 +3064,10 @@ static gboolean hwg_is_dark_theme( void )
     return dark;
 }
 
+extern HB_ULONG hwg_gdk_color( const GdkRGBA *pColor );
+
 /*
- * hwg_GetThemeColors() -> array with 8 elements:
+ * hwg_GetThemeColors( [hWidget] ) -> array with 8 elements:
  *   1: bg           (window / browse background)
  *   2: fg           (text)
  *   3: bg_alt       (alternate row / panel background)
@@ -3101,6 +3103,23 @@ HB_FUNC( HWG_GETTHEMECOLORS )
         hb_arraySetNL( aColors, 6, 0xE0E0E0 );
         hb_arraySetNL( aColors, 7, 0x000000 );
         hb_arraySetNL( aColors, 8, 0xC0C0C0 );
+    }
+
+    /* Use the theme's view colours when GTK exposes a matching pair. */
+    GtkWidget *widget = (GtkWidget *) HB_PARHANDLE( 1 );
+    if( widget && GTK_IS_WIDGET( widget ) )
+    {
+        GtkStyleContext *context = gtk_widget_get_style_context( widget );
+        GdkRGBA bg, fg;
+
+        if( ( gtk_style_context_lookup_color( context, "theme_base_color_breeze", &bg ) &&
+              gtk_style_context_lookup_color( context, "theme_text_color_breeze", &fg ) ) ||
+            ( gtk_style_context_lookup_color( context, "theme_base_color", &bg ) &&
+              gtk_style_context_lookup_color( context, "theme_text_color", &fg ) ) )
+        {
+            hb_arraySetNL( aColors, 1, hwg_gdk_color( &bg ) );
+            hb_arraySetNL( aColors, 2, hwg_gdk_color( &fg ) );
+        }
     }
 
     hb_itemReturnRelease( aColors );

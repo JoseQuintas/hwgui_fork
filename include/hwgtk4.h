@@ -38,6 +38,7 @@
 #ifndef HWGTK4_H_
 #define HWGTK4_H_
 void hwg_set_size_request( GtkWidget *w, int width, int height );
+gboolean hwg_can_show_widget( GtkWidget *widget );
 
 #ifdef __cplusplus
 extern "C" {

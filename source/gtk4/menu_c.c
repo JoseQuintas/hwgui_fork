@@ -99,6 +99,76 @@ extern GtkWidget *GetActiveWindow( void );
  * ===================================================================== */
 static guint       s_menu_action_counter = 0;
 
+static gchar *s_menu_font_css = NULL;
+static GtkCssProvider *s_menu_font_provider = NULL;
+
+static void hwg_install_menu_font( GdkDisplay *display )
+{
+    if( !display || ( !s_menu_font_css && !s_menu_font_provider ) )
+        return;
+
+    if( !s_menu_font_provider )
+    {
+        s_menu_font_provider = gtk_css_provider_new();
+        gtk_css_provider_load_from_data( s_menu_font_provider, s_menu_font_css, -1 );
+        g_clear_pointer( &s_menu_font_css, g_free );
+    }
+
+    if( !g_object_get_data( G_OBJECT( display ), "hwg-menu-font" ) )
+    {
+        gtk_style_context_add_provider_for_display(
+            display, GTK_STYLE_PROVIDER( s_menu_font_provider ),
+            GTK_STYLE_PROVIDER_PRIORITY_APPLICATION );
+        g_object_set_data( G_OBJECT( display ), "hwg-menu-font", GINT_TO_POINTER( 1 ) );
+    }
+}
+
+HB_FUNC( HWG_SETMENUFONT )
+{
+    const char *face = hb_parc( 1 );
+    int size = hb_parnidef( 2, 9 );
+    int weight = hb_parnidef( 3, 400 );
+    gchar *utf8 = hwg_convert_to_utf8( face && *face ? face : "Segoe UI" );
+    const gchar *ch;
+    GString *name = g_string_new( NULL );
+    gchar *css;
+
+    if( size <= 0 )
+        size = 9;
+    weight = CLAMP( ( CLAMP( weight, 1, 1000 ) + 50 ) / 100 * 100, 100, 900 );
+
+    /* Escape a CSS string while preserving UTF-8 font family names. */
+    for( ch = utf8 ? utf8 : "sans-serif"; *ch; ++ch )
+    {
+        if( *ch == '"' || *ch == '\\' )
+            g_string_append_c( name, '\\' );
+        g_string_append_c( name, *ch == '\n' || *ch == '\r' || *ch == '\f' ? ' ' : *ch );
+    }
+
+    css = g_strdup_printf(
+        "menubar.hwg-menu, menubar.hwg-menu popover.menu, popover.menu.hwg-menu "
+        "{ font-family: \"%s\", sans-serif; font-size: %dpt; "
+        "font-weight: %d; font-style: %s; }",
+        name->str, size, weight, hb_parl( 4 ) ? "italic" : "normal" );
+    g_string_free( name, TRUE );
+    g_free( utf8 );
+
+    if( s_menu_font_provider )
+    {
+        gtk_css_provider_load_from_data( s_menu_font_provider, css, -1 );
+        g_free( css );
+    }
+    else
+    {
+        g_free( s_menu_font_css );
+        s_menu_font_css = css;
+    }
+
+    /* The SCIWin may call this before the first GTK window is created. */
+    hwg_install_menu_font( gdk_display_get_default() );
+    hb_retl( HB_TRUE );
+}
+
 typedef struct {
     long      nId;
     GtkWidget *hWnd;
@@ -573,6 +643,8 @@ HB_FUNC( HWG__SETMENU )
         gtk_box_remove( GTK_BOX( vbox ), old );
 
     menubar = gtk_popover_menu_bar_new_from_model( model );
+    gtk_widget_add_css_class( menubar, "hwg-menu" );
+    hwg_install_menu_font( gtk_widget_get_display( menubar ) );
     gtk_widget_set_halign( menubar, GTK_ALIGN_FILL );
     gtk_widget_set_valign( menubar, GTK_ALIGN_START );
     gtk_widget_set_vexpand( menubar, FALSE );
@@ -951,6 +1023,8 @@ HB_FUNC( HWG_TRACKMENU )
     hwg_install_menu_icon_css();
 
     popover = gtk_popover_menu_new_from_model( model );
+    gtk_widget_add_css_class( popover, "hwg-menu" );
+    hwg_install_menu_font( gtk_widget_get_display( popover ) );
     gtk_widget_set_parent( popover, parent );
 
     /* Destroy the popover if the parent window is destroyed */

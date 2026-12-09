@@ -62,6 +62,7 @@
 #include <unistd.h>
 #include "gtk/gtk.h"
 #include "gdk/gdkkeysyms.h"
+#include "hwgtk4.h"
 #if defined(_WIN32) || defined(_WIN64) || defined(__MINGW32__) || defined(__MINGW64__)
 #include <windows.h>
 #endif
@@ -430,14 +431,14 @@ HB_FUNC( HWG_SHOWWINDOW )
     GtkWidget *w     = (GtkWidget *) HB_PARHANDLE( 1 );
     gboolean   bShow = HB_ISNIL( 2 ) ? TRUE : hb_parl( 2 );
 
-    if( w && GTK_IS_WIDGET( w ) )
+    if( hwg_can_show_widget( w ) )
         gtk_widget_set_visible( w, bShow );
 }
 
 HB_FUNC( HWG_SHOWALL )
 {
     GtkWidget *w = (GtkWidget *) HB_PARHANDLE( 1 );
-    if( w && GTK_IS_WIDGET( w ) )
+    if( hwg_can_show_widget( w ) )
         gtk_widget_set_visible( w, TRUE );
 }
 

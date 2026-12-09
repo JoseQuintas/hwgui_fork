@@ -387,9 +387,11 @@ CLASS HBitmap INHERIT HObject
    DATA name
    DATA nWidth, nHeight
    DATA nTransparent    INIT - 1
+   DATA lAutoInvert     INIT .T.
+   DATA lSizedResource  INIT .F.
    DATA nCounter        INIT 1
 
-   METHOD AddResource( name )
+   METHOD AddResource( name, nFlags, lOEM, nWidth, nHeight, nBackColor )
    METHOD AddFile( name, HDC , lTransparent, nWidth, nHeight )
    METHOD AddString( name, cVal, nWidth, nHeight )
    METHOD AddStandard( cId, nSize )
@@ -466,25 +468,44 @@ METHOD OBMP2FILE( cfilename , name ) CLASS HBitmap
 
    RETURN NIL
 
-METHOD AddResource( name ) CLASS HBitmap
-/*
- *  name : resource name in container, not file name.
- *  returns an object to bitmap, if resource successfully added
- */
-   LOCAL oBmp, cVal
-   LOCAL oResCnt
+METHOD AddResource( name, nFlags, lOEM, nWidth, nHeight, nBackColor ) CLASS HBitmap
+
+   LOCAL oBmp, cVal, oResCnt
+   LOCAL lSized := HB_ISNUMERIC( nWidth ) .AND. nWidth > 0 .AND. ;
+                   HB_ISNUMERIC( nHeight ) .AND. nHeight > 0
+
+   HB_SYMBOL_UNUSED( nFlags )
+   HB_SYMBOL_UNUSED( lOEM )
+   HB_SYMBOL_UNUSED( nBackColor )
+
+   IF !Empty( oResCnt := hwg_GetResContainer() ) .AND. !Empty( cVal := oResCnt:Get( name ) )
+      IF lSized .AND. "<svg" $ Left( cVal, 500 )
+         FOR EACH oBmp IN ::aBitmaps
+            IF oBmp:lSizedResource .AND. oBmp:name == name .AND. ;
+                  oBmp:nWidth == nWidth .AND. oBmp:nHeight == nHeight
+               oBmp:nCounter++
+               RETURN oBmp
+            ENDIF
+         NEXT
+
+         oBmp := ::AddHandle( hwg_LoadSvgString( cVal, nWidth, nHeight, -1 ) )
+         IF oBmp != Nil
+            oBmp:name := name
+            oBmp:lSizedResource := .T.
+            RETURN oBmp
+         ENDIF
+      ENDIF
+   ENDIF
 
    FOR EACH oBmp IN ::aBitmaps
-      IF oBmp:name == name
-         oBmp:nCounter ++
+      IF !oBmp:lSizedResource .AND. oBmp:name == name
+         oBmp:nCounter++
          RETURN oBmp
       ENDIF
    NEXT
 
-   IF !Empty( oResCnt := hwg_GetResContainer() ) .AND. !Empty( cVal := oResCnt:Get( name ) )
-      IF !Empty( oBmp := ::AddString( name, cVal ) )
-          RETURN oBmp
-      ENDIF
+   IF !Empty( cVal )
+      RETURN ::AddString( name, cVal )
    ENDIF
 
    RETURN Nil
@@ -549,7 +570,7 @@ METHOD AddString( name, cVal, nWidth, nHeight ) CLASS HBitmap
    ENDIF
 
    FOR EACH oBmp IN ::aBitmaps
-      IF oBmp:name == name
+      IF !oBmp:lSizedResource .AND. oBmp:name == name
          oBmp:nCounter ++
          RETURN oBmp
       ENDIF
