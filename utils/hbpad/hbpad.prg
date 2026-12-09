@@ -16,9 +16,6 @@
 #define FBITSHIFT       3
 #define FBITALT         9
 
-#ifdef __GTK__
-#include "gtk.ch"
-#endif
 
 REQUEST HB_CODEPAGE_RU1251, HB_CODEPAGE_RU866, HB_CODEPAGE_RUKOI8
 REQUEST HB_CODEPAGE_DEWIN, HB_CODEPAGE_DE850
@@ -304,7 +301,7 @@ FUNCTION __OpenFile( fname, cp )
 STATIC FUNCTION SaveFile( lAs )
 
    LOCAL oWnd, oDlg, oGet, cFile := "", fname
-   LOCAL aCps, nCp := 1, cp := ""
+   LOCAL aCps, nCp := 1, cp
 
    IF lAs .OR. Empty( oEdit:cFileName )
       IF Empty( oEdit:cpSource ) .OR. oEdit:cpSource == "UTF8"
@@ -440,7 +437,7 @@ STATIC FUNCTION ChangeFont( n )
 
 STATIC FUNCTION Find()
 
-   LOCAL oDlg, oGet, i, j, lUtf8 := oEdit:lUtf8
+   LOCAL oDlg, oGet, i, j
 
    INIT DIALOG oDlg TITLE "Find" AT 0, 0 SIZE 400, 160 ;
       FONT HWindow():GetMain():oFont

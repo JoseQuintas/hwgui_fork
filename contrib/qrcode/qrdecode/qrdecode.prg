@@ -66,7 +66,7 @@ LOCAL lEOF, handle, couttext
 LOCAL lnmodal
 LOCAL lf := CHR(13) + CHR(10)
 
-LOCAL  arrrea, rc
+LOCAL arrrea
 
 outfilename := "output.txt"
 #ifdef __PLATFORM__WINDOWS
@@ -81,14 +81,14 @@ couttext := ""
 #ifdef __PLATFORM__WINDOWS
  lnmodal := .T.
   ccommand := dtueddel + "C:\Program Files (x86)\Zbar\bin\zbarcam.exe" + dtueddel
-  rc := hwg_RunConsoleApp(ccommand,outfilename,.T.)
+  hwg_RunConsoleApp(ccommand,outfilename,.T.)
 #else
 #ifdef ___MACOSX___
  lnmodal := .F.
   ccommand := "./qrdecode_mac.sh 10"
   * Set execute permission
   hwg_RunConsoleApp("chmod 755 qrdecode_mac.sh")
-  rc := hwg_RunConsoleApp(ccommand,outfilename)
+  hwg_RunConsoleApp(ccommand,outfilename)
 #else
 * LINUX
  lnmodal := .F.
@@ -98,7 +98,7 @@ couttext := ""
 * All other LINUXe
   ccommand := "~/local/bin/zbarcam"
  ENDIF
-  rc := hwg_RunConsoleApp(ccommand,outfilename)
+  hwg_RunConsoleApp(ccommand,outfilename)
 #endif  
 #endif
 
@@ -106,7 +106,6 @@ couttext := ""
   
  
   lEOF := .F.
-  arrrea := {"",.F.,0,"U"}
   * Open the input text file
   handle := FOPEN(outfilename,0)
   * read the input file

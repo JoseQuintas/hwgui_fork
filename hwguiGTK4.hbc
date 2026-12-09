@@ -22,6 +22,7 @@ libpaths=lib
 {!hblib&!HB_NO_HWGDEBUG=YES}libs=hwgdebug
 
 {!hblib}libs=hwgui procmisc hbxml
+{unix&!hblib}libs=m
 
 # --- Outdated, out of support ---
 #{win&!allmingw&!watcom&!hblib}libs=hbactivex hwg_extctrl hwg_qhtm

@@ -270,9 +270,6 @@
 * #define HWLBLEDIT
 
 #include "hwgui.ch"
-#ifdef __GTK__
-#include "gtk.ch"
-#endif
 #ifdef __XHARBOUR__
    #include "ttable.ch"
 #endif
@@ -609,7 +606,9 @@ FUNCTION hwlabel_LOAD_LABEL(clblfile,cCpLocWin,cCpLocLINUX,cCpLabel)
 * clblfile : Name of previous label file name
 *
 * ==============================================
-LOCAL cfilename , mypath , lsucc
+LOCAL cfilename, lsucc
+
+HB_SYMBOL_UNUSED( clblfile )
 
 * Old parameters modified ?
 * Then they must be saved before (or dismiss)
@@ -620,9 +619,6 @@ IF hwlabel_mod()
   ENDIF
 ENDIF
 
-* Preset with current directory
-mypath := hwg_CurDir()
-
 #ifdef __GTK__
 *                                                   v "Label files( *.lbl )"
 *                                                   v                v All files
@@ -630,12 +626,11 @@ mypath := hwg_CurDir()
 
 #else
 *                                           v "Label files( *.lbl )"
-cfilename := hwg_Selectfile( aMsg[31] ,"*.lbl", mypath )
+cfilename := hwg_Selectfile( aMsg[31], "*.lbl", hwg_CurDir() )
 #endif
 * Check for cancel
  IF EMPTY(cfilename)
   * Cancel
-  cfilename := clblfile
   RETURN hwlabel_LBL_DEFAULTS()
  ENDIF
 * Read label file and return array with label contents
@@ -644,7 +639,6 @@ cfilename := hwg_Selectfile( aMsg[31] ,"*.lbl", mypath )
 
 IF .NOT. lsucc
  hwg_MsgStop( aMsg[37] , aMsg[1] )       && Error loading lbl file
- cfilename := clblfile
  hwlabel_LBL_DEFAULTS()
  RETURN hwlabel_str_nolabel()
 ENDIF
@@ -664,6 +658,8 @@ FUNCTION hwlabel_SAVE_LABEL(clblfile,cCpLocWin,cCpLocLINUX,cCpLabel)
 * Return the name of the label file written
 * ==============================================
 LOCAL cnewfn
+
+HB_SYMBOL_UNUSED( clblfile )
 
 IF lblname == hwlabel_str_nolabel()  && "<NO LABEL>"
  * Ask for new label file name
@@ -712,9 +708,7 @@ FUNCTION hwlabel_selfilenew(cloctext,clocmsk,clocallf,cTextadd1,cTextadd2)
 * cTextadd1 := "Enter name of new file"  (Windows)
 * cTextadd2 := "Save File" (Windows)
 * ==============================================
-LOCAL fname , cstartvz
-* Get current directory as start directory
-cstartvz := Curdir()
+LOCAL fname
 
 IF cloctext == NIL
   cloctext  := "Text files( *.txt )"
@@ -735,7 +729,7 @@ ENDIF
 #ifdef __GTK__
  fname := hwg_SelectFileEx(,,{{ cloctext,clocmsk },{ clocallf ,"*"}} )
 #else
-  fname := hwg_SaveFile( cTextadd1,cloctext,clocmsk,cstartvz,cTextadd2 )
+  fname := hwg_SaveFile( cTextadd1,cloctext,clocmsk,CurDir(),cTextadd2 )
 #endif
 * Check for cancel
  IF EMPTY(fname)
@@ -935,7 +929,6 @@ LOCAL I, Puffer , anzbytes
 * Puffer : the file buffer for label file
 * anzbytes : byte counter
 
-LOCAL Z1, Z2
 * this array stores the contents of a label, 16 elements
 LOCAL MINH,INH
 
@@ -969,7 +962,6 @@ FOR I := 1 TO 16
  AADD(MINH,SPACE(60))
 NEXT
 
-Z1 := SUBSTR(Puffer,1,1)           && Markierung CHR(2) / Mark CHR(2)
 c_REM := SUBSTR(Puffer,2,60)         && Bemerkung  L=60  / Remarks length=60
 n_NUMZ := ASC(SUBSTR(Puffer,62,2))   && Zeilenanzahl (height of label, number of lines) 1..16
 n_BR := ASC(SUBSTR(Puffer,64,2))     && Spaltenbreite (width of label) 1..120
@@ -978,7 +970,6 @@ n_HZR := ASC(SUBSTR(Puffer,68,2))    && Horiz. Abst. (lines between labels)  0..
 n_VZR := ASC(SUBSTR(Puffer,70,2))    && Vert. Abstand (spaces between labels ) 0 ... 120
 n_LPZ := ASC(SUBSTR(Puffer,72,2))    && Anzahl Label/Zeile  (number of labels across) 1 .. 5
 INH := SUBSTR(Puffer,74,960)       && Labelinhalte / Contents of label (16 * 60 = 960)   >  NUMZ * 60
-Z2 := SUBSTR(Puffer,1034,1)        && Endemarkierung CHR(2) / Mark of end CHR(2)
 
 
 * Extract the contents
@@ -1416,7 +1407,6 @@ FUNCTION hwlabel_ccontents(nnumz)
 *         all lines above this position
 *         are cleared with 60 spaces.
 * ==============================================
-LOCAL iconut
 IF nnumz == NIL
  RETURN NIL
 ENDIF
@@ -1640,15 +1630,15 @@ LOCAL oEditbox6, oEditbox7, oEditbox8, oEditbox9, oEditbox10
 LOCAL oEditbox11, oEditbox12, oEditbox13, oEditbox14, oEditbox15
 LOCAL oEditbox16
 LOCAL oButton1, oButton2, oButton3
-LOCAL i , iconut, bCancel
-LOCAL nlauf2 , lmod
+LOCAL bCancel
 
 LOCAL cCnt1, cCnt2, cCnt3, cCnt4, cCnt5, cCnt6, cCnt7, cCnt8, ;
      cCnt9, cCnt10, cCnt11, cCnt12, cCnt13, cCnt14, cCnt15, cCnt16
 
 
+HB_SYMBOL_UNUSED( cHelp )
+
 bCancel := .T.
-lmod := .F.
 
 IF nLines == NIL
   nLines := 1
@@ -2000,7 +1990,6 @@ FUNCTION hwlabel_translcp(cInput,nmode,cCpLocWin,cCpLocLINUX,cCpLabel)
 * ==============================================
 LOCAL cOutput, cloccp
 
-cOutput := ""
 
 IF nmode == NIL
   nmode := 0
@@ -2846,11 +2835,8 @@ FUNCTION hwlabel_helptxt_DE(ntopic)
 * ------------------------------------------
 LOCAL lf := CHR(13) + CHR(10)
 LOCAL aUmlaute
-LOCAL CAGUML, COGUML , CUGUML , CAKUML, COKUML , CUKUML , CSZUML , EURO
+LOCAL CAKUML, COKUML , CUKUML , CSZUML , EURO
 aUmlaute := hwlabel_GUI_INIT_DE()
-CAGUML := aUmlaute[1]  && AE
-COGUML := aUmlaute[2]  && OE
-CUGUML := aUmlaute[3]  && UE
 CAKUML := aUmlaute[4]  && ae
 COKUML := aUmlaute[5]  && oe
 CUKUML := aUmlaute[6]  && ue
@@ -3216,8 +3202,12 @@ STATIC FUNCTION __frm_CcomboSelect(apItems, cpTitle, cpLabel, npOffset, cpOK, cp
 * returns: index number of item, if cancel: 0
 * ============================================
 LOCAL oDlgcCombo1
-LOCAL aITEMS , cTitle, cLabel, nOffset, cOK, cCancel, cHelp , cHTopic , cHVar
-LOCAL oLabel1, oCombobox1, oButton1, oButton2, oButton3 , nType , yofs, bcancel ,nRetu
+LOCAL aITEMS , cTitle, cLabel, nOffset, cOK, cCancel
+LOCAL oLabel1, oCombobox1, oButton1, oButton2, nType , yofs, bcancel ,nRetu
+
+HB_SYMBOL_UNUSED( cpHelp )
+HB_SYMBOL_UNUSED( cpHTopic )
+HB_SYMBOL_UNUSED( cpHVar )
 
 * Parameter check
  cTitle  := "Select Item"
@@ -3225,9 +3215,6 @@ LOCAL oLabel1, oCombobox1, oButton1, oButton2, oButton3 , nType , yofs, bcancel 
  nOffset := 0
  cOK     := "OK"
  cCancel := "Cancel"
- cHelp   := "Help"
- cHTopic := ""
- cHVar   := ""
  nRetu   := 0
 
 aITEMS := {}
@@ -3248,15 +3235,6 @@ IF .NOT. cpOK == NIL
 ENDIF
 IF .NOT. cpCancel == NIL
  cCancel :=  cpCancel
-ENDIF
-IF .NOT. cpHelp == NIL
- cHelp :=  cpHelp
-ENDIF
-IF .NOT. cpHTopic == NIL
- cHTopic  := cpHTopic
-ENDIF
-IF .NOT. cpHVar == NIL
- cHVar  := cpHVar
 ENDIF
 nType := 1
 IF .NOT. npreset == NIL
@@ -3283,8 +3261,6 @@ yofs := nOffset + 120
         STYLE WS_TABSTOP+BS_FLAT ON CLICK { || nRetu := nType , bcancel := .F. , oDlgcCombo1:Close() }
    @ 175, yofs  BUTTON oButton2 CAPTION cCancel SIZE 80,32 ;
         STYLE WS_TABSTOP+BS_FLAT ON CLICK { || oDlgcCombo1:Close() }
-//   @ 375, yofs  BUTTON oButton3 CAPTION cHelp SIZE 80,32 ;
-//        STYLE WS_TABSTOP+BS_FLAT ON CLICK { || HELP( cHTopic ,PROCLINE(), cHVar ) }
 
    ACTIVATE DIALOG oDlgcCombo1
 * RETURN oDlgcCombo1:lresult
@@ -3353,12 +3329,12 @@ STATIC FUNCTION READ_LANGINI()
 *  returns as default value
 *  "English"
 * ================================= *
-LOCAL clangdef, csprach
+LOCAL clangdef
 *               read buffer
 *               !                file name
 *               !                !
 *               v                v
-LOCAL handle, puffer, eBlock, dateiname
+LOCAL handle, puffer, dateiname
  dateiname := "language.ini"
  puffer = ""
  clangdef := "English"  && Default
@@ -3394,9 +3370,7 @@ STATIC FUNCTION LANG_READ_TEXT(h)
  LOCAL p , p1 , se , r
 
  p := ""
- p1 := " "
  se := 1
- r := ""
 
  DO WHILE ( se == 1 )
   p1 :=  FREADSTR(h , 1 )

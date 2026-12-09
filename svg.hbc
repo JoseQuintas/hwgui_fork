@@ -3,15 +3,15 @@
 # Build with:
 #   hbmk2 your_app.prg path/to/hwgui.hbp path/to/svg.hbc -fullstatic
 
-cflags=-D__USE_LIBRSVG -IC:/msys64/clang64/include/librsvg-2.0 -IC:/msys64/clang64/include/cairo -IC:/msys64/clang64/include/glib-2.0 -IC:/msys64/clang64/lib/glib-2.0/include -IC:/msys64/clang64/include/gdk-pixbuf-2.0 -IC:/msys64/clang64/include/pango-1.0 -IC:/msys64/clang64/include/harfbuzz -IC:/msys64/clang64/include/freetype2 -IC:/msys64/clang64/include/libpng16 -IC:/msys64/clang64/include/libxml2
+{win}cflags=-D__USE_LIBRSVG -IC:/msys64/clang64/include/librsvg-2.0 -IC:/msys64/clang64/include/cairo -IC:/msys64/clang64/include/glib-2.0 -IC:/msys64/clang64/lib/glib-2.0/include -IC:/msys64/clang64/include/gdk-pixbuf-2.0 -IC:/msys64/clang64/include/pango-1.0 -IC:/msys64/clang64/include/harfbuzz -IC:/msys64/clang64/include/freetype2 -IC:/msys64/clang64/include/libpng16 -IC:/msys64/clang64/include/libxml2
 
-libpaths=C:/msys64/clang64/lib
+{win}libpaths=C:/msys64/clang64/lib
 
 # Static libraries, ordered from most dependent to least dependent.
-libs=rsvg-2 cairo cairo-gobject pangocairo-1.0 pango-1.0 pangoft2-1.0 pangowin32-1.0 gdk_pixbuf-2.0 harfbuzz fribidi thai datrie gobject-2.0 gio-2.0 gmodule-2.0 glib-2.0 xml2 expat intl iconv pcre2-8 ffi pixman-1 freetype fontconfig png16 z bz2 brotlidec brotlicommon tiff jpeg webp lzma
+{win}libs=rsvg-2 cairo cairo-gobject pangocairo-1.0 pango-1.0 pangoft2-1.0 pangowin32-1.0 gdk_pixbuf-2.0 harfbuzz fribidi thai datrie gobject-2.0 gio-2.0 gmodule-2.0 glib-2.0 xml2 expat intl iconv pcre2-8 ffi pixman-1 freetype fontconfig png16 z bz2 brotlidec brotlicommon tiff jpeg webp lzma
 
 # C++ runtime
-libs=c++ c++abi unwind
+{win}libs=c++ c++abi unwind
 
 # Windows native libraries.
 # graphite2 - harfbuzz complex text shaping
@@ -19,6 +19,6 @@ libs=c++ c++abi unwind
 # dwrite    - DWriteCreateFactory (harfbuzz DirectWrite backend)
 # ntdll, bcrypt, userenv - Rust standard library
 # shlwapi, dnsapi - glib on Windows
-libs=graphite2 ntdll bcrypt userenv shlwapi dnsapi rpcrt4 dwrite
-cflags=-D__USE_LIBRSVG -DCAIRO_WIN32_STATIC_BUILD -DGLIB_STATIC_COMPILATION -DGOBJECT_STATIC_COMPILATION -DGIO_STATIC_COMPILATION -DGMODULE_STATIC_COMPILATION -Os -ffunction-sections -fdata-sections -Wno-unused-command-line-argument
-ldflags=-static
+{win}libs=graphite2 ntdll bcrypt userenv shlwapi dnsapi rpcrt4 dwrite
+{win}cflags=-D__USE_LIBRSVG -DCAIRO_WIN32_STATIC_BUILD -DGLIB_STATIC_COMPILATION -DGOBJECT_STATIC_COMPILATION -DGIO_STATIC_COMPILATION -DGMODULE_STATIC_COMPILATION -Os -ffunction-sections -fdata-sections -Wno-unused-command-line-argument
+{win}ldflags=-static

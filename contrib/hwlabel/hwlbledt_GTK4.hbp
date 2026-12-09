@@ -1,0 +1,21 @@
+#
+# $Id$
+#
+
+-n -w3
+
+{linux}-lm
+{linux}-d__LINUX__
+{linux}-d__GTK__
+
+-L../../
+{win}../../hwgui.hbc
+{linux}../../hwguiGTK4.hbc
+
+-ohwlbledt_GTK4
+
+hwlbledt.prg
+
+{win}hwlbledt.rc
+
+# ============== EOF of hwlbledt.hbp ====================

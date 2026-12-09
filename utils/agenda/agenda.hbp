@@ -1,4 +1,4 @@
 agenda.prg
 {win}-lgdiplus
-../../hwgui.hbc
-../../svg.hbc
+{win}../../hwgui.hbc
+{win}../../svg.hbc

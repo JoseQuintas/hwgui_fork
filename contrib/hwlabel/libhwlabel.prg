@@ -84,9 +84,6 @@
 * ============================================================================================
 
 #include "hwgui.ch"
-#ifdef __GTK__
-#include "gtk.ch"
-#endif
 #ifdef __XHARBOUR__
    #include "ttable.ch"
 #endif
@@ -126,9 +123,7 @@ cmstring := STRTRAN(cmstring,CHR(26),"")  && Suppress SUB
 IF ldebug
  hwg_WriteLog("Macro interpretation of : " + cmstring)
 ENDIF 
-cmac := ""
 cmstri := cmstring
-cmstri2 := ""
 cretstr := ""
 latend := .F.
 nloop := 0
@@ -211,7 +206,6 @@ DO WHILE .NOT. latend
           hwg_WriteLog("Previous string : >" + cretstr + "<")
           hwg_WriteLog("Macro found: " + cmac)
          ENDIF   && ldebug
-         cmac := ""
          // hwg_WriteLog("cretstr before deleting =>" + cretstr + "<" )
          cretstr := "" 
          * Search for next macro
@@ -545,7 +539,6 @@ FUNCTION hwlabel_translcp2(cInput,nmode,cCpLocWin,cCpLocLINUX,cCpLabel)
 * ==============================================
 LOCAL cOutput, cloccp
 
-cOutput := ""
 
 IF nmode == NIL
   nmode := 0

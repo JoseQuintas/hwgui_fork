@@ -15,6 +15,27 @@
  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 */
 
+2026-12-09 18:58 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
+  * hwguiGTK4.hbc
+    ! Link libm for GTK4 applications on Unix. Warnings remain fatal
+      with -es2.
+  * svg.hbc
+  * utils/agenda/agenda.hbp
+  * utils/agenda/hbmk.hbm
+    ! Use native GTK4 libraries for Agenda on Unix and limit the
+      static MSYS2 SVG configuration to Windows.
+  * contrib/qrcode/qrdecode/qrdecode.prg
+  * contrib/hwlabel/hwlbledt.prg
+  * contrib/hwlabel/hwlblsample.prg
+  * contrib/hwlabel/libhwlabel.prg
+  * utils/hbpad/hbpad.prg
+    ! Fix strict Harbour builds by removing unused variables,
+      redundant assignments and duplicate GTK definitions.
+  + contrib/hwlabel/hwlbledt_GTK4.hbp
+  + contrib/hwlabel/hwlblsample_GTK4.hbp
+    + Add separate GTK4 build projects alongside the original ones.
+      The GTK4 sample project builds the hwlblsample executable.
+
 2026-12-09 18:07 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
   * source/gtk4/menu_c.c
     + Added menu font configuration through HWG_SETMENUFONT().

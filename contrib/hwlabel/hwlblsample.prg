@@ -36,9 +36,6 @@
 
 
 #include "hwgui.ch"
-#ifdef __GTK__
-#include "gtk.ch"
-#endif
 #ifdef __XHARBOUR__
    #include "ttable.ch"
 #endif
@@ -101,7 +98,7 @@ FIELD ACCOUNT
 
 FUNCTION MAIN()
 
-LOCAL olbleditsam , oFontMain
+LOCAL olbleditsam
 LOCAL cValicon , oIcon
 
 PUBLIC EC 
@@ -159,11 +156,14 @@ RETURN NIL
 FUNCTION hwlabel_test(clangf,cCpLocWin,cCpLocLINUX,cCpLabel)
 
 LOCAL ctempoutfile , ctempoutficv
-LOCAL hihandle , cbuffer , lEOF , oWinPrn 
+LOCAL hihandle, cbuffer, lEOF
 
 LOCAL nPrCharset , lpreview , lprbutton
 
-LOCAL ctestfa := "O_PRTTXT(" + CHR(34) + "Test1" + CHR(34) + ")"
+HB_SYMBOL_UNUSED( clangf )
+HB_SYMBOL_UNUSED( cCpLocWin )
+HB_SYMBOL_UNUSED( cCpLocLINUX )
+HB_SYMBOL_UNUSED( cCpLabel )
 
 * Set to your own needs or by configuration dialog
 nPrCharset := 1    && See include\prncharsets.ch for valid values
