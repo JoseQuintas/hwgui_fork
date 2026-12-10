@@ -169,6 +169,7 @@ CLASS HBrowse INHERIT HControl
    DATA x1, y1, x2, y2, width, height   INIT 0
    DATA minHeight INIT 0
    DATA lEditable INIT .T.
+   DATA lCellCursor INIT .T.
    DATA lAppable  INIT .F.
    DATA lAppMode  INIT .F.
    DATA lAutoEdit INIT .F.
@@ -201,7 +202,7 @@ CLASS HBrowse INHERIT HControl
 
    METHOD New( lType, oWndParent, nId, nStyle, nLeft, nTop, nWidth, nHeight, oFont, ;
       bInit, bSize, bPaint, bEnter, bGfocus, bLfocus, lNoVScroll, lNoBorder, ;
-      lAppend, lAutoedit, bUpdate, bKeyDown, bPosChg, lMultiSelect, bRClick )
+      lAppend, lAutoedit, bUpdate, bKeyDown, bPosChg, lMultiSelect, bRClick, lCellCursor )
    METHOD InitBrw( nType )
    METHOD Rebuild(hDC)
    METHOD Activate()
@@ -245,7 +246,7 @@ ENDCLASS
 
 METHOD New( lType, oWndParent, nId, nStyle, nLeft, nTop, nWidth, nHeight, oFont, ;
       bInit, bSize, bPaint, bEnter, bGfocus, bLfocus, lNoVScroll, ;
-      lNoBorder, lAppend, lAutoedit, bUpdate, bKeyDown, bPosChg, lMultiSelect, bRClick ) CLASS HBrowse
+      lNoBorder, lAppend, lAutoedit, bUpdate, bKeyDown, bPosChg, lMultiSelect, bRClick, lCellCursor ) CLASS HBrowse
 
    LOCAL aTheme
 
@@ -269,6 +270,7 @@ METHOD New( lType, oWndParent, nId, nStyle, nLeft, nTop, nWidth, nHeight, oFont,
 
    ::lAppable    := iif( lAppend == Nil, .F. , lAppend )
    ::lAutoEdit   := iif( lAutoedit == Nil, .F. , lAutoedit )
+   ::lCellCursor := Iif( lCellCursor == Nil, .T., lCellCursor )
    ::bUpdate     := bUpdate
    ::bKeyDown    := bKeyDown
    ::bPosChanged := bPosChg
@@ -393,7 +395,11 @@ METHOD onEvent( msg, wParam, lParam )  CLASS HBrowse
                ENDIF
             ENDIF
 
-            IF wParam == GDK_Down
+            IF wParam == GDK_Escape .AND. ::bOther != Nil
+               /* Escape is delivered as WM_CHAR to WinAPI browse callbacks. */
+               Eval( ::bOther, Self, WM_CHAR, VK_ESCAPE, lParam )
+               RETURN 1
+            ELSEIF wParam == GDK_Down
                ::LINEDOWN()
             ELSEIF wParam == GDK_Up
                ::LINEUP()
@@ -964,7 +970,7 @@ METHOD Paint()  CLASS HBrowse
    ENDIF
 
    IF nRows > 0
-      ::LineOut( ::rowPos, ::colpos, hDC, .T. )
+      ::LineOut( ::rowPos, Iif( ::lEditable .OR. ::lCellCursor, ::colpos, 0 ), hDC, .T. )
    ENDIF
 
    IF ::lRefrHead .OR. ::lAppMode .OR. ::lDispHead
@@ -1347,7 +1353,7 @@ METHOD SetColumn( nCol ) CLASS HBrowse
 
    LOCAL nColPos, lPaint := .F.
 
-   IF ::lEditable
+   IF ::lEditable .OR. ::lCellCursor
       IF nCol != Nil .AND. nCol >= 1 .AND. nCol <= Len( ::aColumns )
          IF nCol <= ::freeze
             ::colpos := nCol
@@ -1358,7 +1364,6 @@ METHOD SetColumn( nCol ) CLASS HBrowse
             ::colpos := ::freeze + 1
             lPaint := .T.
          ENDIF
-         ::lRefrBmp := .T.
          IF !lPaint
             ::RefreshLine()
          ELSE
@@ -1382,7 +1387,7 @@ STATIC FUNCTION LineRight( oBrw, lRefresh )
    LOCAL oldPos  := oBrw:colpos
    LOCAL nCols   := Len( oBrw:aColumns )
 
-   IF oBrw:lEditable .AND. oBrw:colpos < oBrw:nColumns
+   IF ( oBrw:lEditable .OR. oBrw:lCellCursor ) .AND. oBrw:colpos < oBrw:nColumns
       oBrw:colpos ++
    ELSEIF oBrw:nLeftCol + oBrw:nColumns - oBrw:freeze - 1 < nCols
       oBrw:nLeftCol ++
@@ -1419,11 +1424,11 @@ STATIC FUNCTION LineLeft( oBrw, lRefresh )
    LOCAL oldLeft := oBrw:nLeftCol
    LOCAL oldPos  := oBrw:colpos
 
-   IF oBrw:lEditable .AND. oBrw:colpos > 1
+   IF ( oBrw:lEditable .OR. oBrw:lCellCursor ) .AND. oBrw:colpos > 1
       oBrw:colpos --
    ELSEIF oBrw:nLeftCol > oBrw:freeze + 1
       oBrw:nLeftCol --
-      IF oBrw:lEditable
+      IF oBrw:lEditable .OR. oBrw:lCellCursor
          oBrw:colpos := 1
       ENDIF
    ENDIF
@@ -1790,7 +1795,7 @@ METHOD ButtonDown( lParam ) CLASS HBrowse
             Eval( ::bGoTo, Self, nrec )
          ENDIF
       ENDIF
-      IF ::lEditable
+      IF ::lEditable .OR. ::lCellCursor
          IF ::colpos != fif - ::nLeftCol + 1 + :: freeze
             ::colpos := fif - ::nLeftCol + 1 + :: freeze
             IF ::hScrollH != Nil

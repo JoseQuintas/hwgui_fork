@@ -15,6 +15,13 @@
  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 */
 
+2026-12-10 07:50 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
+  * source/gtk4/hbrowse.prg
+    ! Support lCellCursor for cell selection and column navigation
+      in read-only browses, matching the WinAPI default.
+    ! Forward Escape as WM_CHAR to browse callbacks when editing
+      is inactive, matching WinAPI dialog behavior.
+
 2026-12-10 07:49 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
   * source/gtk4/message.c
   * source/gtk4/window.c
