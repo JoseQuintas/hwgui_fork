@@ -74,11 +74,12 @@ FUNCTION Main( cLang )
 
    #ifdef __PLATFORM__WINDOWS
       hwg_SetPreferredAppMode( 1 )
-      lAgDark := hwg_ShouldAppsUseDarkMode()
       PREPARE FONT oFont NAME "Segoe UI"  WIDTH 0 HEIGHT -16 WEIGHT 400
    #else
       PREPARE FONT oFont NAME "Noto Sans" WIDTH 0 HEIGHT -16 WEIGHT 400
    #endif
+
+   lAgDark := hwg_ShouldAppsUseDarkMode()
 
    /* Open (and create if needed) the DBF before the window is built. */
    IF ! OpenAgendaDBF()

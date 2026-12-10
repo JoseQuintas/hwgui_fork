@@ -15,6 +15,11 @@
  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 */
 
+2026-12-09 21:41 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
+  * utils/agenda/agenda.prg
+    ! Detect the GTK4 dark theme and use the existing dark palette
+      for the custom calendar.
+
 2026-12-09 21:11 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
   * source/gtk4/drawwidg.prg
     ! Recolor neutral SVG resources for the active theme without
