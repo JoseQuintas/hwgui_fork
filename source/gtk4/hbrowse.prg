@@ -218,6 +218,7 @@ CLASS HBrowse INHERIT HControl
    METHOD FooterOut( hDC )
    METHOD SetColumn( nCol )
    METHOD DoHScroll( wParam )
+   METHOD SetVScrollPos( nPos )
    METHOD DoVScroll( wParam )
    METHOD LineDown( lMouse )
    METHOD LineUp(lMouse)
@@ -774,7 +775,7 @@ METHOD Paint()  CLASS HBrowse
       ::oPenHdr:Release()
       ::oPenHdr := HPen():Add( BS_SOLID, 1, ::sepColorHdr )
    ENDIF
-   aCoors := hwg_Getclientrect( ::handle )
+   aCoors := hwg_Getclientrect( ::area )
 
    IF hwg_BitAnd( ::style, WS_BORDER ) != 0
       hwg_gtk_drawedge( hDC, aCoors[1], aCoors[2], aCoors[3] - 1, aCoors[4] - 1, 6 )
@@ -795,8 +796,13 @@ METHOD Paint()  CLASS HBrowse
    ENDIF
 
    ::nColumns := FldCount( Self, ::x1 + 2, ::x2 - 2, ::nLeftCol )
-   ::rowCount := Int( ( ::y2 - ::y1 ) / ( ::height + 1 ) ) - ::nFootRows
+   ::rowCount := Max( 0, Int( ( ::y2 - ::y1 ) / ( ::height + 1 ) ) - ::nFootRows )
    nRows := Min( ::nRecords, ::rowCount )
+   IF ::lAppMode .AND. ::rowCount > 0
+      // Reserve the last visible row for the pending append.
+      nRows := Min( nRows, ::rowCount - 1 )
+      ::lRefrLinesOnly := .F.
+   ENDIF
 
    /* GTK Fix: align viewport to bottom row on init if DB is at EOF */
    IF ::rowCount > 0 .AND. ::rowPos < ::rowCount
@@ -953,11 +959,13 @@ METHOD Paint()  CLASS HBrowse
          ::x2, ::y2, ::brush:handle )
    ENDIF
 
-   IF ::lAppMode
+   IF ::lAppMode .AND. ::rowCount > 0
       ::LineOut( nRows + 1, 0, hDC, .F. , .T. )
    ENDIF
 
-   ::LineOut( ::rowPos, ::colpos, hDC, .T. )
+   IF nRows > 0
+      ::LineOut( ::rowPos, ::colpos, hDC, .T. )
+   ENDIF
 
    IF ::lRefrHead .OR. ::lAppMode .OR. ::lDispHead
       ::HeaderOut( hDC )
@@ -979,7 +987,7 @@ METHOD Paint()  CLASS HBrowse
       ENDIF
    ENDIF
 
-   IF ::lAppMode
+   IF ::lAppMode .AND. ::rowCount > 0
       ::Edit()
    ENDIF
 
@@ -1442,6 +1450,16 @@ STATIC FUNCTION LineLeft( oBrw, lRefresh )
    hwg_Setfocus( oBrw:area )
 RETURN Nil
 
+METHOD SetVScrollPos( nPos ) CLASS HBrowse
+
+   // GtkAdjustment emits value-changed synchronously from the setter.
+   ::lSetAdj := .T.
+   hwg_SetAdjOptions( ::hScrollV, nPos )
+   ::lSetAdj := .F.
+   ::nScrollV := hwg_getAdjValue( ::hScrollV )
+
+   RETURN Nil
+
 METHOD DoVScroll( wParam ) CLASS HBrowse
 
    LOCAL nScrollV, nStep, nPage, nDelta
@@ -1455,7 +1473,6 @@ METHOD DoVScroll( wParam ) CLASS HBrowse
    HB_SYMBOL_UNUSED( wParam )
 
    IF ::lSetAdj
-      ::lSetAdj := .F.
       RETURN 0
    ENDIF
 
@@ -1571,10 +1588,7 @@ METHOD LINEDOWN( lMouse ) CLASS HBrowse
       maxPos := hwg_getAdjValue( ::hScrollV, 1 ) - hwg_getAdjValue( ::hScrollV, 4 )
       nPos := hwg_getAdjValue( ::hScrollV )
       nPos += Int( maxPos/ (::nRecords - 1 ) )
-         IF hwg_SetAdjOptions( ::hScrollV, nPos )
-            ::lSetAdj := .T.
-         ENDIF
-         ::nScrollV := nPos
+         ::SetVScrollPos( nPos )
       ENDIF
    ENDIF
 
@@ -1608,10 +1622,7 @@ METHOD LINEUP( lMouse ) CLASS HBrowse
             maxPos := hwg_getAdjValue( ::hScrollV, 1 ) - hwg_getAdjValue( ::hScrollV, 4 )
             nPos := hwg_getAdjValue( ::hScrollV )
             nPos -= Int( maxPos/ (::nRecords - 1 ) )
-            IF hwg_SetAdjOptions( ::hScrollV, nPos )
-               ::lSetAdj := .T.
-            ENDIF
-            ::nScrollV := nPos
+            ::SetVScrollPos( nPos )
          ENDIF
       ENDIF
 
@@ -1646,10 +1657,7 @@ METHOD PAGEUP( lMouse ) CLASS HBrowse
          nPos := hwg_getAdjValue( ::hScrollV )
          nPos -= Int( maxPos/ (::nRecords - 1 ) )
          nPos := Max( nPos - Int( maxPos * step/(::nRecords - 1 ) ), 0 )
-         IF hwg_SetAdjOptions( ::hScrollV, nPos )
-            ::lSetAdj := .T.
-         ENDIF
-         ::nScrollV := nPos
+         ::SetVScrollPos( nPos )
       ENDIF
    ENDIF
 
@@ -1682,10 +1690,7 @@ METHOD PAGEDOWN( lMouse ) CLASS HBrowse
          ELSE
             nPos := Min( nPos + Int( maxPos * step/(::nRecords - 1 ) ), maxPos )
          ENDIF
-         IF hwg_SetAdjOptions( ::hScrollV, nPos )
-            ::lSetAdj := .T.
-         ENDIF
-         ::nScrollV := nPos
+         ::SetVScrollPos( nPos )
       ENDIF
    ENDIF
 
@@ -1714,10 +1719,7 @@ METHOD BOTTOM( lPaint ) CLASS HBrowse
 
    IF ::hScrollV != Nil
       nPos := hwg_getAdjValue( ::hScrollV, 1 ) - hwg_getAdjValue( ::hScrollV, 4 )
-      IF hwg_SetAdjOptions( ::hScrollV, nPos )
-         ::lSetAdj := .T.
-      ENDIF
-      ::nScrollV := nPos
+      ::SetVScrollPos( nPos )
    ENDIF
 
    hwg_Invalidaterect( ::area, 0 )
@@ -1737,10 +1739,7 @@ METHOD TOP() CLASS HBrowse
 
    IF ::hScrollV != Nil
       nPos := 0
-      IF hwg_SetAdjOptions( ::hScrollV, nPos )
-         ::lSetAdj := .T.
-      ENDIF
-      ::nScrollV := nPos
+      ::SetVScrollPos( nPos )
    ENDIF
 
    hwg_Invalidaterect( ::area, 0 )
@@ -1783,10 +1782,7 @@ METHOD ButtonDown( lParam ) CLASS HBrowse
                   nPos := hwg_getAdjValue( ::hScrollV )
                   maxPos := hwg_getAdjValue( ::hScrollV, 1 ) - hwg_getAdjValue( ::hScrollV, 4 )
                   nPos := Min( nPos + Int( maxPos * step/(::nRecords - 1 ) ), maxPos )
-                  IF hwg_SetAdjOptions( ::hScrollV, nPos )
-                     ::lSetAdj := .T.
-                  ENDIF
-                  ::nScrollV := nPos
+                  ::SetVScrollPos( nPos )
                ENDIF
             ENDIF
             res := .T.
@@ -2038,8 +2034,11 @@ METHOD Edit( wParam ) CLASS HBrowse
          nWidth := Iif( ::lAdjRight.AND.fif==Len(::aColumns), ;
                ::x2 - x1 - 1, Min( ::aColumns[fif]:width, ::x2 - x1 - 1 ) )
          rowPos := ::rowPos - 1
-         IF ::lAppMode .AND. ::nRecords != 0
-            rowPos ++
+         IF ::lAppMode
+            IF ::rowCount == 0
+               RETURN Nil
+            ENDIF
+            rowPos := Min( ::nRecords, ::rowCount - 1 )
          ENDIF
          y1 := ::y1 + ( ::height + 1 ) * rowPos
          ::nGetRec := Eval( ::bRecno, Self )
@@ -2053,9 +2052,6 @@ METHOD Edit( wParam ) CLASS HBrowse
            y1 += ::oParent:nTop + 5
            x1 += ::oParent:nLeft + 5
 
-           IF ::lAppMode
-               y1 += ::height
-           ENDIF
         ENDIF
 
         IF type <> "M"
@@ -2069,7 +2065,7 @@ METHOD Edit( wParam ) CLASS HBrowse
             ::oGet:Show()
             hwg_Setfocus( ::oGet:handle )
             hwg_edit_SetPos( ::oGet:handle, 1 )
-            ::oGet:bAnyEvent := { |o, msg, c| HB_SYMBOL_UNUSED(o),  GetEventHandler( Self, msg, c ) }
+            ::oGet:bAnyEvent := { |o, msg, c| HB_SYMBOL_UNUSED(o),  GetEventHandler( Self, msg, c, lAppM ) }
             IF !Empty( wParam )
                ::oGet:onEvent( WM_KEYDOWN, wParam, 0 )
             ENDIF
@@ -2107,17 +2103,17 @@ METHOD Repaint() CLASS HBrowse
 RETURN Nil
 
 
-STATIC FUNCTION GetEventHandler( oBrw, msg, cod )
+STATIC FUNCTION GetEventHandler( oBrw, msg, cod, lAppM )
 
    LOCAL nCol
 
-   IF msg == WM_KEYDOWN .AND. cod == GDK_Escape
+   IF msg == WM_KEYDOWN .AND. cod == GDK_Escape .AND. oBrw:oGet != Nil
 
       oBrw:oGet:nLastKey := GDK_Escape
       oBrw:lEditing := .F.
 
       nCol := oBrw:colpos + oBrw:nLeftCol - 1 - oBrw:freeze
-      VldBrwEdit( oBrw, nCol, oBrw:lAppMode, .F. )
+      VldBrwEdit( oBrw, nCol, lAppM, .F. )
 
       RETURN 1
    ENDIF
@@ -2132,7 +2128,7 @@ STATIC FUNCTION VldBrwEdit( oBrw, fipos, lAppM, lMemo )
    LOCAL oColumn := oBrw:aColumns[fipos], nRec, fif
    LOCAL cErrMsgRecLock, bESCkey
    LOCAL nChoic := NIL
-   LOCAL xRet
+   LOCAL xRet, oEditor
 
    IF lMemo == NIL
       lMemo := .F.
@@ -2160,7 +2156,12 @@ STATIC FUNCTION VldBrwEdit( oBrw, fipos, lAppM, lMemo )
       bESCkey := iif( oBrw:oGet:nLastKey  != GDK_Escape , .F. , .T. )
    ENDIF
 
-   IF .NOT. bESCkey
+   IF bESCkey
+      oBrw:lAppMode := .F.
+      IF lAppM
+         oBrw:rowPos := Max( 1, Min( oBrw:nRecords, oBrw:rowCount ) )
+      ENDIF
+   ELSE
 
       IF !Empty( oColumn:bValid )
          xRet := Eval( oColumn:bValid, oBrw:varbuf, oBrw:oGet )
@@ -2232,8 +2233,10 @@ STATIC FUNCTION VldBrwEdit( oBrw, fipos, lAppM, lMemo )
    IF lMemo
      oBrw:oEdit := Nil
    ELSE
-     oBrw:oParent:DelControl( oBrw:oGet )
+     oEditor := oBrw:oGet
      oBrw:oGet := Nil
+     oBrw:lEditing := .F.
+     oEditor:oParent:DelControl( oEditor )
    ENDIF
    hwg_Setfocus( oBrw:area )
 
@@ -2387,11 +2390,11 @@ FUNCTION hwg_VScrollPos( oBrw, nType, lEof, nPos )
       IF nType > 0 .AND. lEof
          Eval( oBrw:bSkip, oBrw, - 1 )
       ENDIF
-      nPos := Round( ( maxPos/(oBrw:nRecords - 1 ) ) * ( Eval( oBrw:bRecnoLog,oBrw ) - 1 ),0 )
-      IF hwg_SetAdjOptions( oBrw:hScrollV, nPos )
-          obrw:lSetAdj := .T.
+      nPos := 0
+      IF oBrw:nRecords > 1
+         nPos := Round( maxPos / ( oBrw:nRecords - 1 ) * ( Eval( oBrw:bRecnoLog, oBrw ) - 1 ), 0 )
       ENDIF
-      oBrw:nScrollV := nPos
+      oBrw:SetVScrollPos( nPos )
    ELSE
       oldRecno := Eval( oBrw:bRecnoLog, oBrw )
       newRecno := Round( ( oBrw:nRecords - 1 ) * nPos/ maxPos + 1, 0 )
