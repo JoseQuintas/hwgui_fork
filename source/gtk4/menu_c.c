@@ -330,6 +330,14 @@ static GMenu *hwg_menu_current_section( GMenu *model )
     return section;
 }
 
+static void hwg_menu_append_item( GMenu *model, GMenuItem *item )
+{
+    if( !g_object_get_data( G_OBJECT( model ), "hwg_is_menubar" ) )
+        model = hwg_menu_current_section( model );
+
+    g_menu_append_item( model, item );
+}
+
 /* Close the current section.  The next item will start a new one. */
 static void hwg_menu_close_section( GMenu *model )
 {
@@ -472,7 +480,7 @@ HB_FUNC( HWG__ADDMENUITEM )
 
         g_menu_item_set_submenu( item, G_MENU_MODEL( submenu ) );
         g_menu_item_set_attribute( item, "hwg-nid", "i", (gint32)nId );
-        g_menu_append_item( model, item );
+        hwg_menu_append_item( model, item );
 
         /*
          * Metadata is attached to the submenu GMenu (not the GMenuItem)
@@ -547,15 +555,7 @@ HB_FUNC( HWG__ADDMENUITEM )
                                          g_variant_new_boolean( FALSE ) );
     }
 
-    /*
-     * Menubar top-level items go directly into the model (flat).
-     * Submenu items are grouped into sections so GtkPopoverMenu
-     * draws separator lines between them.
-     */
-    if( g_object_get_data( G_OBJECT( model ), "hwg_is_menubar" ) )
-        g_menu_append_item( model, item );
-    else
-        g_menu_append_item( hwg_menu_current_section( model ), item );
+    hwg_menu_append_item( model, item );
 
     g_object_set_data_full( G_OBJECT( item ), "hwg_actname",
                             g_strdup( action_full_name ), g_free );
@@ -953,6 +953,23 @@ static void hwg_install_menu_icon_css(void)
                                       "  margin-left: -6px; "
                                       "  margin-right: 6px; "
                                       "}"
+                                      "popover.hwg-menu modelbutton arrow.right, "
+                                      "popover.hwg-menu modelbutton arrow.left { "
+                                      "  -gtk-icon-source: none; "
+                                      "  min-width: 12px; min-height: 8px; "
+                                      "  border: none; "
+                                      "  background-size: 4px 4px; "
+                                      "  background-position: center calc(50% - 2px), center calc(50% + 2px); "
+                                      "  background-repeat: no-repeat; "
+                                      "}"
+                                      "popover.hwg-menu modelbutton arrow.right { "
+                                      "  background-image: linear-gradient(45deg, currentColor 50%, transparent 50%), "
+                                      "                    linear-gradient(135deg, currentColor 50%, transparent 50%); "
+                                      "}"
+                                      "popover.hwg-menu modelbutton arrow.left { "
+                                      "  background-image: linear-gradient(-45deg, currentColor 50%, transparent 50%), "
+                                      "                    linear-gradient(-135deg, currentColor 50%, transparent 50%); "
+                                      "}"
     );
 
     gtk_style_context_add_provider_for_display(
@@ -966,33 +983,26 @@ static void hwg_install_menu_icon_css(void)
 }
 
 
-/* =====================================================================
- *  force_show_menu_icons( GtkWidget *widget )
- *
- *  GTK4 sometimes ignores the CSS visibility for GtkImage nodes inside
- *  GtkModelButton when a label is present. This function forces the
- *  node to be visible as a fallback.
- * ===================================================================== */
-static void force_show_menu_icons(GtkWidget *widget)
+/* Make icons and labels participate in the initial size calculation. */
+static void hwg_prepare_popup_menu( GtkWidget *widget )
 {
-    if (!widget) return;
+    GtkWidget *child;
 
-    if (GTK_IS_IMAGE(widget)) {
-        gtk_widget_set_visible(widget, TRUE);
+    if( GTK_IS_IMAGE( widget ) )
+        gtk_widget_set_visible( widget, TRUE );
+    else if( GTK_IS_SCROLLED_WINDOW( widget ) )
+    {
+        GtkPolicyType vertical;
+        GtkScrolledWindow *scroll = GTK_SCROLLED_WINDOW( widget );
+
+        gtk_scrolled_window_get_policy( scroll, NULL, &vertical );
+        gtk_scrolled_window_set_policy( scroll, GTK_POLICY_NEVER, vertical );
+        gtk_scrolled_window_set_propagate_natural_width( scroll, TRUE );
     }
 
-    for (GtkWidget *child = gtk_widget_get_first_child(widget);
-         child != NULL;
-    child = gtk_widget_get_next_sibling(child))
-         {
-             force_show_menu_icons(child);
-         }
-}
-
-static void hwg_popover_mapped_cb(GtkWidget *widget, gpointer user_data)
-{
-    HB_SYMBOL_UNUSED(user_data);
-    force_show_menu_icons(widget);
+    for( child = gtk_widget_get_first_child( widget ); child;
+         child = gtk_widget_get_next_sibling( child ) )
+        hwg_prepare_popup_menu( child );
 }
 
 HB_FUNC( HWG_TRACKMENU )
@@ -1022,7 +1032,7 @@ HB_FUNC( HWG_TRACKMENU )
     /* Install the CSS that forces icons to be visible and aligns them */
     hwg_install_menu_icon_css();
 
-    popover = gtk_popover_menu_new_from_model( model );
+    popover = gtk_popover_menu_new_from_model_full( model, GTK_POPOVER_MENU_NESTED );
     gtk_widget_add_css_class( popover, "hwg-menu" );
     hwg_install_menu_font( gtk_widget_get_display( popover ) );
     gtk_widget_set_parent( popover, parent );
@@ -1030,7 +1040,7 @@ HB_FUNC( HWG_TRACKMENU )
     /* Destroy the popover if the parent window is destroyed */
     g_signal_connect( parent, "destroy", G_CALLBACK(hwg_popover_parent_destroy_cb), popover );
 
-    g_signal_connect( popover, "map", G_CALLBACK(hwg_popover_mapped_cb), NULL );
+    hwg_prepare_popup_menu( popover );
 
     /*
      * Anchor the popover at the mouse pointer.

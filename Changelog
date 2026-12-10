@@ -15,6 +15,15 @@
  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 */
 
+2026-12-10 07:48 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
+  * source/gtk4/menu_c.c
+    ! Open popup submenus in a cascade on pointer hover and preserve
+      the declared order of items and submenus.
+    ! Size popups to their content and draw compact, centered
+      triangular submenu indicators.
+  * source/gtk4/menu.prg
+    ! Preserve theme-adjusted SVG icon colors in menus.
+
 2026-12-10 01:35 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
   * source/gtk4/hbrowse.prg
     ! Reserve the last visible data row for append and scroll the

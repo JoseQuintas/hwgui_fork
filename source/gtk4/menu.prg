@@ -337,11 +337,15 @@ FUNCTION Hwg_DefineMenuItem( cItem, nId, bItem, lDisabled, accFlag, accKey, ;
          oBmp := HBitmap():AddResource( lBitmap, , , nWidth, nHeight, nBackColor )
       ENDIF
 
-      IF hwg_ShouldAppsUseDarkMode()
+      IF oBmp != Nil .AND. oBmp:lAutoInvert .AND. hwg_ShouldAppsUseDarkMode()
          hwg_InvertPixbuf( oBmp:Handle )
       ENDIF
 
-      AAdd( _oBitmap, { .t., oBmp:Handle, cItem, nId } )
+      IF oBmp != Nil
+         AAdd( _oBitmap, { .T., oBmp:Handle, cItem, nId } )
+      ELSE
+         AAdd( _oBitmap, { .F., "", cItem, nId } )
+      ENDIF
    ELSE
       AAdd( _oBitmap, { .F., "", cItem, nId } )
    ENDIF
