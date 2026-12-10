@@ -389,6 +389,7 @@ CLASS HBitmap INHERIT HObject
    DATA nTransparent    INIT - 1
    DATA lAutoInvert     INIT .T.
    DATA lSizedResource  INIT .F.
+   DATA nSvgForeColor
    DATA nCounter        INIT 1
 
    METHOD AddResource( name, nFlags, lOEM, nWidth, nHeight, nBackColor )
@@ -470,28 +471,33 @@ METHOD OBMP2FILE( cfilename , name ) CLASS HBitmap
 
 METHOD AddResource( name, nFlags, lOEM, nWidth, nHeight, nBackColor ) CLASS HBitmap
 
-   LOCAL oBmp, cVal, oResCnt
-   LOCAL lSized := HB_ISNUMERIC( nWidth ) .AND. nWidth > 0 .AND. ;
-                   HB_ISNUMERIC( nHeight ) .AND. nHeight > 0
+   LOCAL oBmp, cVal, oResCnt, nSvgForeColor
 
    HB_SYMBOL_UNUSED( nFlags )
    HB_SYMBOL_UNUSED( lOEM )
    HB_SYMBOL_UNUSED( nBackColor )
 
    IF !Empty( oResCnt := hwg_GetResContainer() ) .AND. !Empty( cVal := oResCnt:Get( name ) )
-      IF lSized .AND. "<svg" $ Left( cVal, 500 )
+      IF "<svg" $ Left( cVal, 500 )
+         nWidth := Iif( HB_ISNUMERIC( nWidth ) .AND. nWidth > 0, nWidth, 32 )
+         nHeight := Iif( HB_ISNUMERIC( nHeight ) .AND. nHeight > 0, nHeight, 32 )
+         nSvgForeColor := Iif( hwg_ShouldAppsUseDarkMode(), ;
+                              hwg_Rgb( 200, 200, 200 ), hwg_Rgb( 33, 33, 33 ) )
          FOR EACH oBmp IN ::aBitmaps
             IF oBmp:lSizedResource .AND. oBmp:name == name .AND. ;
-                  oBmp:nWidth == nWidth .AND. oBmp:nHeight == nHeight
+                  oBmp:nWidth == nWidth .AND. oBmp:nHeight == nHeight .AND. ;
+                  oBmp:nSvgForeColor == nSvgForeColor
                oBmp:nCounter++
                RETURN oBmp
             ENDIF
          NEXT
 
-         oBmp := ::AddHandle( hwg_LoadSvgString( cVal, nWidth, nHeight, -1 ) )
+         oBmp := ::AddHandle( hwg_LoadSvgString( cVal, nWidth, nHeight, -1, nSvgForeColor ) )
          IF oBmp != Nil
             oBmp:name := name
             oBmp:lSizedResource := .T.
+            oBmp:nSvgForeColor := nSvgForeColor
+            oBmp:lAutoInvert := .F.
             RETURN oBmp
          ENDIF
       ENDIF

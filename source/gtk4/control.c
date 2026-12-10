@@ -2572,32 +2572,57 @@ HB_FUNC( HWG_RESETPROGRESSBAR )
  * ===================================================================== */
 HB_FUNC( HWG_CREATESTATUSWINDOW )
 {
-    GtkWidget *w, *h;
-    GObject   *handle = (GObject*) HB_PARHANDLE( 1 );
-    GtkWidget *vbox   = (GtkWidget*) g_object_get_data( handle, "vbox" );
+    GObject *handle = (GObject*) HB_PARHANDLE( 1 );
+    GtkWidget *vbox = (GtkWidget*) g_object_get_data( handle, "vbox" );
+    GtkWidget *bar = gtk_box_new( GTK_ORIENTATION_HORIZONTAL, 0 );
+    PHB_ITEM parts = hb_param( 3, HB_IT_ARRAY );
+    HB_SIZE count = hb_arrayLen( parts );
+    gboolean equal = count > 0 && hb_arrayGetNI( parts, 1 ) == 0;
+    HB_SIZE i;
 
-    h = gtk_separator_new( GTK_ORIENTATION_HORIZONTAL );
-    w = gtk_label_new( "" );
-    gtk_label_set_xalign( GTK_LABEL( w ), 0.0f );
+    if( count == 0 )
+        count = 1;
 
-    gtk_box_append( GTK_BOX( vbox ), h );
-    gtk_box_append( GTK_BOX( vbox ), w );
+    gtk_box_set_homogeneous( GTK_BOX( bar ), equal );
+    for( i = 1; i <= count; ++i )
+    {
+        GtkWidget *label = gtk_label_new( "" );
+        int width = hb_arrayGetNI( parts, i );
 
-    HB_RETHANDLE( w );
+        gtk_label_set_xalign( GTK_LABEL( label ), 0.0f );
+        gtk_label_set_ellipsize( GTK_LABEL( label ), PANGO_ELLIPSIZE_END );
+        if( !equal && width > 0 )
+            gtk_widget_set_size_request( label, width, -1 );
+        gtk_widget_set_hexpand( label, equal || ( i == count && width == 0 ) );
+        gtk_box_append( GTK_BOX( bar ), label );
+    }
+
+    gtk_box_append( GTK_BOX( vbox ), gtk_separator_new( GTK_ORIENTATION_HORIZONTAL ) );
+    gtk_box_append( GTK_BOX( vbox ), bar );
+
+    HB_RETHANDLE( bar );
 }
 
 HB_FUNC( HWG_WRITESTATUSWINDOW )
 {
-    char      *cText = hwg_convert_to_utf8( hb_parcx( 3 ) );
-    GtkWidget *w     = (GtkWidget*) hb_parptr( 1 );
+    GtkWidget *bar = (GtkWidget*) HB_PARHANDLE( 1 );
+    int part = hb_parni( 2 );
 
-    if( w && GTK_IS_LABEL( w ) )
+    if( bar && GTK_IS_BOX( bar ) && part >= 0 )
     {
-        const gchar *cur = gtk_label_get_text( GTK_LABEL( w ) );
-        if( !cur || strcmp( cur, cText ) != 0 )
-            gtk_label_set_text( GTK_LABEL( w ), cText );
+        GtkWidget *label = gtk_widget_get_first_child( bar );
+
+        while( label && part-- > 0 )
+            label = gtk_widget_get_next_sibling( label );
+
+        if( label )
+        {
+            char *text = hwg_convert_to_utf8( hb_parcx( 3 ) );
+            if( strcmp( gtk_label_get_text( GTK_LABEL( label ) ), text ) != 0 )
+                gtk_label_set_text( GTK_LABEL( label ), text );
+            g_free( text );
+        }
     }
-    g_free( cText );
 }
 
 

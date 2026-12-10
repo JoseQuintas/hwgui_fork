@@ -246,7 +246,7 @@ CLASS HStatus INHERIT HControl
    METHOD New( oWndParent, nId, nStyle, oFont, aParts, bInit, bSize, bPaint )
    METHOD Activate()
    METHOD Init()
-   METHOD SetText( t ) INLINE  hwg_WriteStatus( ::oParent,, t )
+   METHOD SetText( t, nPart ) INLINE hwg_WriteStatus( ::oParent, nPart, t )
 
 ENDCLASS
 
@@ -264,7 +264,7 @@ METHOD Activate() CLASS HStatus
 
    IF !Empty( ::oParent:handle )
 
-      ::handle := hwg_Createstatuswindow( ::oParent:handle, ::id )
+      ::handle := hwg_Createstatuswindow( ::oParent:handle, ::id, ::aParts )
 
       ::Init()
    ENDIF
