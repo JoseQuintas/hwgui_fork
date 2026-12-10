@@ -602,7 +602,15 @@ static void cb_focus_enter( GtkEventControllerFocus *ctl, gpointer user_data )
          * the focus was -- it asks us instead, via
          * hwg_get_last_focused_widget().
          */
-        s_pLastFocusedWidget = w;
+        if( s_pLastFocusedWidget != w )
+        {
+            if( s_pLastFocusedWidget )
+                g_object_remove_weak_pointer( G_OBJECT( s_pLastFocusedWidget ),
+                                              (gpointer *) &s_pLastFocusedWidget );
+            s_pLastFocusedWidget = w;
+            g_object_add_weak_pointer( G_OBJECT( w ),
+                                       (gpointer *) &s_pLastFocusedWidget );
+        }
         hwg_dispatch_onevent( w, WM_SETFOCUS, 0, 0 );
     }
 }

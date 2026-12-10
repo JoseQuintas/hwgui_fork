@@ -15,6 +15,13 @@
  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 */
 
+2026-12-10 07:49 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
+  * source/gtk4/message.c
+  * source/gtk4/window.c
+    ! Keep GTK4 message dialogs alive until the modal loop returns.
+      Use weak references to avoid restoring focus to destroyed controls.
+      Verified with the occupied-PDV warning and confirmation in SCIWin.
+
 2026-12-10 07:48 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
   * source/gtk4/menu_c.c
     ! Open popup submenus in a cascade on pointer hover and preserve

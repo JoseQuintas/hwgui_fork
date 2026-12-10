@@ -153,6 +153,7 @@ static const gchar *hwg_label( const gchar *custom, const gchar *msgid )
 typedef struct {
     GMainLoop *loop;
     int        response;   /* 0 when the user closed the window */
+    gboolean   closed;
 } HWG_DIALOG_CTX;
 
 typedef struct {
@@ -172,96 +173,66 @@ typedef struct {
  *  done and our grab_focus() wins.
  * ===================================================================== */
 typedef struct {
-    GtkWidget *prev_focus;   /* weak reference: we do not own it */
+    GWeakRef prev_focus;
 } HWG_FOCUS_RESTORE;
+
+static void hwg_free_focus_restore( gpointer data )
+{
+    HWG_FOCUS_RESTORE *fr = data;
+    g_weak_ref_clear( &fr->prev_focus );
+    g_free( fr );
+}
 
 static gboolean hwg_restore_focus_idle( gpointer data )
 {
-    HWG_FOCUS_RESTORE *fr = (HWG_FOCUS_RESTORE *) data;
+    HWG_FOCUS_RESTORE *fr = data;
+    GtkWidget *widget = g_weak_ref_get( &fr->prev_focus );
 
-    /*
-     * Guard against the widget having been destroyed while the modal
-     * was open (e.g. the user chose "Quit" instead of fixing the
-     * password).  The "dead" flag and the mapped/visible/sensitive
-     * checks in combination make sure we only call grab_focus on a
-     * widget that can actually take it.
-     */
-    if( fr->prev_focus && GTK_IS_WIDGET( fr->prev_focus ) &&
-        gtk_widget_get_visible( fr->prev_focus ) &&
-        gtk_widget_get_mapped( fr->prev_focus ) &&
-        gtk_widget_is_sensitive( fr->prev_focus ) )
+    if( widget )
     {
-        /*
-         * Bring the parent window forward first.  In GTK4,
-         * gtk_widget_grab_focus() on a child of a non-active window
-         * is a no-op -- the window has to be presented first.
-         */
-        GtkWidget *win = gtk_widget_get_ancestor( fr->prev_focus,
-                                                  GTK_TYPE_WINDOW );
-        if( win )
-            gtk_window_present( GTK_WINDOW( win ) );
+        GtkRoot *root = gtk_widget_get_root( widget );
 
-        gtk_widget_grab_focus( fr->prev_focus );
-
-        /*
-         * GTK4 auto-selects the whole content of an editable when it
-         * receives focus (the same behaviour HWG_SETFOCUS and
-         * hwg_deferred_setfocus_idle compensate for in window.c).
-         * Undo it here so the user lands with the caret at position
-         * zero instead of the text all selected.
-         */
-        if( GTK_IS_EDITABLE( fr->prev_focus ) )
+        if( GTK_IS_WINDOW( root ) && gtk_widget_get_mapped( widget ) &&
+            gtk_widget_is_sensitive( widget ) )
         {
-            gtk_editable_set_position( GTK_EDITABLE( fr->prev_focus ), 0 );
-            gtk_editable_select_region( GTK_EDITABLE( fr->prev_focus ), 0, 0 );
+            gtk_window_present( GTK_WINDOW( root ) );
+            if( gtk_widget_get_root( widget ) == root &&
+                gtk_widget_grab_focus( widget ) && GTK_IS_EDITABLE( widget ) )
+            {
+                gtk_editable_set_position( GTK_EDITABLE( widget ), 0 );
+                gtk_editable_select_region( GTK_EDITABLE( widget ), 0, 0 );
+            }
         }
+        g_object_unref( widget );
     }
 
-    g_free( fr );
-    return G_SOURCE_REMOVE;   /* run once, then drop from the queue */
+    return G_SOURCE_REMOVE;
 }
 
 
 /* =====================================================================
  *  Signal handlers
  * ===================================================================== */
-static void cb_button_clicked( GtkButton *btn, gpointer user_data )
+static gboolean cb_dialog_close( GtkWindow *window, gpointer user_data )
 {
-    HWG_DIALOG_CTX *ctx = (HWG_DIALOG_CTX *) user_data;
-    GtkWidget      *dlg;
+    HWG_DIALOG_CTX *ctx = user_data;
 
-    /* Capture the response BEFORE the window starts tearing down. */
-    ctx->response = GPOINTER_TO_INT(
-        g_object_get_data( G_OBJECT( btn ), "hwg_response" ) );
+    HB_SYMBOL_UNUSED( window );
+    ctx->closed = TRUE;
+    g_main_loop_quit( ctx->loop );
 
-    /*
-     * Ask the window to close.  GTK4 will emit "close-request" and then
-     * "destroy"; our cb_dialog_destroy() stops the local loop from
-     * there.  This uses the same code path as the window manager's
-     * close button, and avoids fragile reentrancy between the button's
-     * "clicked" handler and the running GMainLoop.
-     */
-    dlg = gtk_widget_get_ancestor( GTK_WIDGET( btn ), GTK_TYPE_WINDOW );
-    if( dlg )
-        gtk_window_close( GTK_WINDOW( dlg ) );
-    else if( g_main_loop_is_running( ctx->loop ) )
-        g_main_loop_quit( ctx->loop );
+    /* The owner destroys the window after leaving the nested loop. */
+    return TRUE;
 }
 
-/*
- * On "destroy" we only stop the loop if it is still running.  We must
- * NOT reset ctx->response: if the user clicked a button, that value
- * was already set by cb_button_clicked; if the user closed via the WM,
- * ctx->response is still 0 and the caller treats it as "cancelled".
- */
-static void cb_dialog_destroy( GtkWidget *widget, gpointer user_data )
+static void cb_button_clicked( GtkButton *btn, gpointer user_data )
 {
-    HWG_DIALOG_CTX *ctx = (HWG_DIALOG_CTX *) user_data;
+    HWG_DIALOG_CTX *ctx = user_data;
+    GtkWidget *dialog = gtk_widget_get_ancestor( GTK_WIDGET( btn ), GTK_TYPE_WINDOW );
 
-    HB_SYMBOL_UNUSED( widget );
-
-    if( g_main_loop_is_running( ctx->loop ) )
-        g_main_loop_quit( ctx->loop );
+    ctx->response = GPOINTER_TO_INT(
+        g_object_get_data( G_OBJECT( btn ), "hwg_response" ) );
+    cb_dialog_close( GTK_WINDOW( dialog ), ctx );
 }
 
 
@@ -320,7 +291,9 @@ static int hwg_message_box( const char *cMsg, const char *cTitle,
     GtkWidget      *btnbox;
     GtkWidget      *first_btn;
     GtkWindow      *parent;
-    GtkWidget      *prev_focus = NULL;
+    GtkWidget      *prev_focus;
+    HWG_FOCUS_RESTORE *restore = NULL;
+    gulong          close_handler;
     HWG_DIALOG_CTX  ctx;
     gchar          *gcptr;
     gchar          *gcTitle;
@@ -361,9 +334,15 @@ static int hwg_message_box( const char *cMsg, const char *cTitle,
      * focus.
      */
     prev_focus = hwg_get_last_focused_widget();
+    if( prev_focus && gtk_widget_get_root( prev_focus ) == (GtkRoot *) parent )
+    {
+        restore = g_new0( HWG_FOCUS_RESTORE, 1 );
+        g_weak_ref_init( &restore->prev_focus, prev_focus );
+    }
 
     /* ---- window -------------------------------------------------- */
     dialog = gtk_window_new();
+    g_object_ref( dialog );
     gtk_window_set_title( GTK_WINDOW( dialog ), gcTitle );
     gtk_window_set_modal( GTK_WINDOW( dialog ), TRUE );
     gtk_window_set_resizable( GTK_WINDOW( dialog ), FALSE );
@@ -424,6 +403,7 @@ static int hwg_message_box( const char *cMsg, const char *cTitle,
 
     ctx.loop     = g_main_loop_new( NULL, FALSE );
     ctx.response = 0;
+    ctx.closed   = FALSE;
 
     for( i = 0; i < n_buttons; i++ )
     {
@@ -446,8 +426,8 @@ static int hwg_message_box( const char *cMsg, const char *cTitle,
 
     gtk_window_set_child( GTK_WINDOW( dialog ), outer );
 
-    g_signal_connect( dialog, "destroy",
-                      G_CALLBACK( cb_dialog_destroy ), &ctx );
+    close_handler = g_signal_connect( dialog, "close-request",
+                                      G_CALLBACK( cb_dialog_close ), &ctx );
 
     /*
      * Pick the first button as the dialog's "default widget": it gets
@@ -470,32 +450,17 @@ static int hwg_message_box( const char *cMsg, const char *cTitle,
     if( first_btn && GTK_IS_WIDGET( first_btn ) )
         gtk_widget_grab_focus( first_btn );
 
-    g_main_loop_run( ctx.loop );
+    if( !ctx.closed )
+        g_main_loop_run( ctx.loop );
+
+    g_signal_handler_disconnect( dialog, close_handler );
+    gtk_window_destroy( GTK_WINDOW( dialog ) );
+    g_object_unref( dialog );
     g_main_loop_unref( ctx.loop );
 
-    /*
-     * If the user closed the dialog through the WM (X button) instead
-     * of clicking a button, the window may still be alive here.  In
-     * that case, destroy it now so we do not leak it.
-     */
-    if( GTK_IS_WINDOW( dialog ) )
-        gtk_window_destroy( GTK_WINDOW( dialog ) );
-
-    /*
-     * Hand focus back to the previous widget, but deferred through
-     * the GLib idle queue so we run *after* the HWGui dialog engine
-     * finishes processing VALID=.F. and moves focus to the phantom.
-     *
-     * If prev_focus is NULL (no widget was tracked before the modal
-     * opened) there is nothing to restore, and we skip the idle.
-     * See the file header for the full rationale.
-     */
-    if( prev_focus && GTK_IS_WIDGET( prev_focus ) )
-    {
-        HWG_FOCUS_RESTORE *fr = g_new0( HWG_FOCUS_RESTORE, 1 );
-        fr->prev_focus = prev_focus;
-        g_idle_add( hwg_restore_focus_idle, fr );
-    }
+    if( restore )
+        g_idle_add_full( G_PRIORITY_DEFAULT_IDLE, hwg_restore_focus_idle,
+                         restore, hwg_free_focus_restore );
 
     g_free( gcTitle );
 
