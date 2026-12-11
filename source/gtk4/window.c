@@ -380,9 +380,9 @@ static void hwg_install_entry_css( void )
                                         * Uses currentColor so the border follows
                                         * the theme (dark or light). */
                                        ".hwg-static-border {"
-                                       "  border: 1px solid alpha(currentColor, 0.45);"
+                                       "  box-shadow: inset 0 0 0 1px alpha(currentColor, 0.45);"
                                        "  border-radius: 3px;"
-                                       "  padding: 2px 4px;"
+                                       "  padding: 0 4px;"
                                        "  background-clip: padding-box;"
                                        "}"
 

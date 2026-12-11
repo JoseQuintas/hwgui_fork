@@ -411,7 +411,7 @@ HB_FUNC( HWG_CREATESTATIC )
         gtk_label_set_xalign( GTK_LABEL( hCtrl ),
                               ( ulStyle & SS_RIGHT )  ? 1.0 :
                               ( ( ulStyle & SS_CENTER ) ? 0.5 : 0.0 ) );
-        gtk_label_set_yalign( GTK_LABEL( hCtrl ), 0.0 );
+        gtk_label_set_yalign( GTK_LABEL( hCtrl ), ( ulStyle & WS_BORDER ) ? 0.5 : 0.0 );
 
         if( ulExtStyle & WS_EX_TRANSPARENT )
             gtk_widget_set_opacity( hCtrl, 1.0 );
@@ -522,41 +522,33 @@ static void hwg_groupbox_draw( GtkDrawingArea *area, cairo_t *cr,
 {
     GtkWidget      *w = GTK_WIDGET( area );
     const char     *title = g_object_get_data( G_OBJECT( w ), "hwg_gb_title" );
-    PangoLayout    *layout;
-    PangoRectangle  rect;
-    GdkRGBA         fg;
-
-    /* -------- FINE TUNE --------
-     * label_y : vertical position of the TEXT, from the top of the widget.
-     *           Increase to move the text down.
-     * line_y  : vertical position of the top frame LINE.
-     *           Increase to move the line down.
-     * Rule: to keep the text centered on the line (Win32 default),
-     *       use line_y = label_y + rect.height/2.
-     * To place the whole text above the line, use line_y = label_y + rect.height + 1.
-     */
-    double label_y = -5;
-    double line_y  = 8.0;
-
-    double label_x = 10.0;
-    double gap_start, gap_end;
+    const PangoFontDescription *font = g_object_get_data( G_OBJECT( w ), "hwg_gb_font" );
+    PangoLayout *layout;
+    PangoRectangle rect;
+    GdkRGBA fg;
+    const double label_x = 10.0;
+    double line_y = 8.5;
+    double label_y = 0.0;
+    double gap_start = width - 0.5, gap_end = width - 0.5;
 
     HB_SYMBOL_UNUSED( user_data );
 
-    if( !title || !*title )
-        title = "";
-
-    /* Foreground colour comes from the current theme (dark or light). */
     gtk_widget_get_color( w, &fg );
-
-    layout = pango_cairo_create_layout( cr );
-    pango_layout_set_text( layout, title, -1 );
+    layout = gtk_widget_create_pango_layout( w, title ? title : "" );
+    if( font )
+        pango_layout_set_font_description( layout, font );
+    pango_layout_set_single_paragraph_mode( layout, TRUE );
+    pango_layout_set_width( layout, MAX( 0, width - 14 ) * PANGO_SCALE );
+    pango_layout_set_ellipsize( layout, PANGO_ELLIPSIZE_END );
     pango_layout_get_pixel_extents( layout, &rect, NULL );
 
-    gap_start = label_x - 2.0;
-    gap_end   = label_x + rect.width + 2.0;
-    if( gap_end > width - 1 )
-        gap_end = width - 1;
+    if( title && *title && width > 14 )
+    {
+        line_y = MAX( line_y, rect.height / 2.0 );
+        label_y = line_y - rect.height / 2.0 - rect.y;
+        gap_start = label_x - 2.0;
+        gap_end = MIN( width - 0.5, label_x + rect.x + rect.width + 2.0 );
+    }
 
     /* Frame line: foreground at 45% opacity -- readable on both themes. */
     cairo_set_source_rgba( cr, fg.red, fg.green, fg.blue, 0.45 );

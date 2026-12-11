@@ -432,6 +432,13 @@ static void hwg_apply_font_to_widget( GtkWidget *w, PangoFontDescription *font )
             set_css_data( buf );
         }
     }
+    else if( GTK_IS_DRAWING_AREA( w ) && g_object_get_data( G_OBJECT( w ), "hwg_gb_title" ) )
+    {
+        g_object_set_data_full( G_OBJECT( w ), "hwg_gb_font",
+                                pango_font_description_copy( font ),
+                                (GDestroyNotify) pango_font_description_free );
+        gtk_widget_queue_draw( w );
+    }
     else if( GTK_IS_FRAME( w ) )
     {
         pLabel = gtk_frame_get_label_widget( GTK_FRAME( w ) );
