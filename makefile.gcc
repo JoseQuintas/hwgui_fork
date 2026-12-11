@@ -143,6 +143,9 @@ $(LIB_DIR)/libhwgdebug.a : \
 $(OBJ_DIR)/%.c : $(SRC_DIR)/%.prg
 	$(HRB_EXE) $^ -n -w -I$(HRB_DIR)/include -i$(INC_DIR) $(HARBOURFLAG) -o$@ $^
 
+$(OBJ_DIR)/shellapi.o : $(CROSS_DIR)/shellapi.c
+	gcc $(CFLAG) -c -I$(INC_DIR) -I$(HRB_DIR)/include -o $@ $^
+
 $(OBJ_DIR)/%.o : $(SRC_DIR)/%.c
 	gcc $(CFLAG) -c -I$(INC_DIR) -I$(HRB_DIR)/include -o $@ $^
 

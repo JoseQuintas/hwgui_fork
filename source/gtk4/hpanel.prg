@@ -418,6 +418,7 @@ CLASS HPanelStS INHERIT HPANEL
    DATA aParts
    DATA aText
    METHOD New( oWndParent, nId, nHeight, oFont, bInit, bPaint, bcolor, oStyle, aParts )
+   METHOD Activate()
    METHOD Write( cText, nPart, lRedraw )
    METHOD SetText( cText )    INLINE ::Write( cText, , .T. )
    METHOD PaintText( hDC )
@@ -445,6 +446,20 @@ METHOD New( oWndParent, nId, nHeight, oFont, bInit, bPaint, bcolor, oStyle, aPar
    AFill( ::aText, "" )
 
    RETURN Self
+
+METHOD Activate() CLASS HPanelStS
+
+   IF ::oParent:type == WND_MAIN .AND. !Empty( ::oParent:handle )
+      ::handle := hwg_CreatePanel( Self, ::id, ::style, ::nLeft, ::nTop, ;
+         ::nWidth, ::nHeight, .T. )
+      ::Init()
+      /* GTK allocates and positions the docked panel. */
+      ::bSize := Nil
+   ELSE
+      ::Super:Activate()
+   ENDIF
+
+   RETURN Nil
 
 METHOD Write( cText, nPart, lRedraw ) CLASS HPanelStS
 
@@ -499,6 +514,9 @@ METHOD Paint() CLASS HPanelStS
       ::oStyle := HStyle():New( { ::bColor }, 1, , 0.4, 0 )
    ENDIF
 
+   IF ::oParent:type == WND_MAIN
+      ::nWidth := hwg_GetWindowRect( ::handle )[3]
+   ENDIF
    ::oStyle:Draw( hDC, 0, 0, ::nWidth, ::nHeight )
    ::PaintText( hDC )
    ::DrawItems( hDC )

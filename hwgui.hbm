@@ -24,7 +24,6 @@
 {win}source/winapi/registry.c
 {win}source/winapi/resource.c
 {win}source/winapi/richedit.c
-{win}source/winapi/shellapi.c
 {win}source/winapi/window.c
 {win}source/winapi/wprint.c
 {win}source/winapi/wpdf.c
@@ -33,20 +32,7 @@
 {win}source/winapi/c_ipaddr.c
 {win}source/winapi/listbox.c
 {win}source/winapi/pager.c
-
 {win}source/winapi/herrsys.prg
-
-{win}source/cross/common.prg
-{win}source/cross/hbincnt.prg
-{win}source/cross/hdrawn.prg
-{win}source/cross/hdrawnbrw.prg
-{win}source/cross/hdrawncomb.prg
-{win}source/cross/hfrmtmpl.prg
-{win}source/cross/hgraph.prg
-{win}source/cross/hlenta.prg
-{win}source/cross/htrack.prg
-{win}source/cross/hmisccross.prg
-
 {win}source/winapi/hipedit.prg
 {win}source/winapi/drawwidg.prg
 {win}source/winapi/guimain.prg
@@ -107,17 +93,6 @@
 {unix}source/gtk/misc.c
 {unix}source/gtk/inter.c
 
-{unix}source/cross/common.prg
-{unix}source/cross/hbincnt.prg
-{unix}source/cross/hdrawn.prg
-{unix}source/cross/hdrawnbrw.prg
-{unix}source/cross/hdrawncomb.prg
-{unix}source/cross/hfrmtmpl.prg
-{unix}source/cross/hgraph.prg
-{unix}source/cross/hlenta.prg
-{unix}source/cross/htrack.prg
-{unix}source/cross/hmisccross.prg
-
 {unix}source/gtk/drawwidg.prg
 {unix}source/gtk/herrsys.prg
 {unix}source/gtk/gtkmain.prg
@@ -147,6 +122,19 @@
 {unix}source/gtk/hmisc.prg
 {unix}source/gtk/initools.prg
 {unix}source/gtk/menu.prg
+
+#Cross compiler Windows and GTK
+source/cross/common.prg
+source/cross/hbincnt.prg
+source/cross/hdrawn.prg
+source/cross/hdrawnbrw.prg
+source/cross/hdrawncomb.prg
+source/cross/hfrmtmpl.prg
+source/cross/hgraph.prg
+source/cross/hlenta.prg
+source/cross/htrack.prg
+source/cross/hmisccross.prg
+source/cross/shellapi.c
 
 # ---------------- EOF of hwgui.hbm ------------------------------
 

@@ -148,6 +148,7 @@ CLASS HBrowse INHERIT HControl
    DATA oStyleFoot
    DATA oStyleCell
    DATA headColor
+   DATA nDefaultHeadBackColor
 
    DATA sepColor    INIT 12632256
    DATA sepColorHdr INIT 12632256
@@ -248,7 +249,7 @@ METHOD New( lType, oWndParent, nId, nStyle, nLeft, nTop, nWidth, nHeight, oFont,
       bInit, bSize, bPaint, bEnter, bGfocus, bLfocus, lNoVScroll, ;
       lNoBorder, lAppend, lAutoedit, bUpdate, bKeyDown, bPosChg, lMultiSelect, bRClick, lCellCursor ) CLASS HBrowse
 
-   LOCAL aTheme
+   LOCAL aTheme, lDark
 
    /* GTK SCROLL FIX: Force both WS_VSCROLL and WS_HSCROLL to enable vertical
       and horizontal bars. */
@@ -281,9 +282,13 @@ METHOD New( lType, oWndParent, nId, nStyle, nLeft, nTop, nWidth, nHeight, oFont,
    aTheme := hwg_GetThemeColors( ::oParent:handle )
    ::bcolor := aTheme[1]
    ::tcolor := aTheme[2]
-   ::tcolorSel := ::httColor := hwg_ColorC2N( "FFFFFF" )
-   ::bcolorSel := hwg_ColorC2N( "808080" )
-   ::htbColor := 2896388
+   ::nDefaultHeadBackColor := aTheme[6]
+   ::headColor := aTheme[7]
+   ::sepColor := aTheme[8]
+   lDark := hwg_ShouldAppsUseDarkMode()
+   ::sepColorHdr := Iif( lDark, 0x707070, ::sepColor )
+   ::tcolorSel := Iif( lDark, hwg_DarkThemeColor( 1 ), 0xFFFFFF )
+   ::bcolorSel := Iif( lDark, hwg_Rgb( 0, 120, 215 ), 0x808080 )
 
    ::InitBrw()
    ::Activate()
@@ -1018,7 +1023,12 @@ METHOD DrawHeader( hDC, nColumn, x1, y1, x2, y2 ) CLASS HBrowse
    ELSEIF ::oStyleHead != Nil
       ::oStyleHead:Draw( hDC, x1, y1, x2, y2 )
    ELSE
-      hwg_Drawbutton( hDC, x1, y1, x2, y2, iif( oColumn:cGrid == Nil, 5, 0 ) )
+      hwg_Fillrectalpha( hDC, x1, y1, x2, y2, ::nDefaultHeadBackColor, 1 )
+      IF ::lDispSep .AND. oColumn:cGrid == Nil
+         hwg_Selectobject( hDC, ::oPenHdr:handle )
+         hwg_Drawline( hDC, x1, y1, x2, y1 )
+         hwg_Drawline( hDC, x1, y2, x2, y2 )
+      ENDIF
    ENDIF
 
    IF oColumn:cGrid != Nil
@@ -1071,10 +1081,6 @@ METHOD HeaderOut( hDC ) CLASS HBrowse
    LOCAL i, x, y1, oldc, fif, xSize
    LOCAL nRows := ::rowCurrCount
 
-   IF ::lDispSep
-      hwg_Selectobject( hDC, ::oPenSep:handle )
-   ENDIF
-
    x := ::x1
    y1 := ::y1 - ::nRowTextHeight * ::nHeadRows - ::aHeadPadding[2] - ::aHeadPadding[4]
    IF ::headColor != Nil
@@ -1102,19 +1108,20 @@ METHOD HeaderOut( hDC ) CLASS HBrowse
          ::DrawHeader( hDC, fif, x - 1, y1, x + xSize - 1, ::y1 + 1 )
       ENDIF
 
-      hwg_Selectobject( hDC, ::oPenSep:handle )
       IF ::lDispSep .AND. x > ::x1
          IF ::lSep3d
             hwg_Selectobject( hDC, ::oPen3d:handle )
-            hwg_Drawline( hDC, x - 1, ::y1 + 1, x - 1, ::y1 + ( ::height + 1 ) * nRows )
+            hwg_Drawline( hDC, x - 1, y1, x - 1, ::y1 + ( ::height + 1 ) * nRows )
             hwg_Selectobject( hDC, ::oPenSep:handle )
-            hwg_Drawline( hDC, x - 2, ::y1 + 1, x - 2, ::y1 + ( ::height + 1 ) * nRows )
+            hwg_Drawline( hDC, x - 2, y1, x - 2, ::y1 + ( ::height + 1 ) * nRows )
          ELSE
-            hwg_Drawline( hDC, x - 1, ::y1 + 1, x - 1, ::y1 + ( ::height + 1 ) * nRows )
+            hwg_Selectobject( hDC, ::oPenHdr:handle )
+            hwg_Drawline( hDC, x - 1, y1, x - 1, ::y1 + ( ::height + 1 ) * nRows )
          ENDIF
       ENDIF
       x += xSize
-      IF ! ::lAdjRight .AND. fif == Len( ::aColumns )
+      IF ::lDispSep .AND. !::lAdjRight .AND. fif == Len( ::aColumns )
+         hwg_Selectobject( hDC, ::oPenHdr:handle )
          hwg_Drawline( hDC, x - 1, y1, x - 1, ::y1 + ( ::height + 1 ) * nRows )
       ENDIF
       fif := iif( fif = ::freeze, ::nLeftCol, fif + 1 )
@@ -1124,6 +1131,7 @@ METHOD HeaderOut( hDC ) CLASS HBrowse
    ENDDO
 
    IF ::lDispSep
+      hwg_Selectobject( hDC, ::oPenSep:handle )
       FOR i := 1 TO nRows
          hwg_Drawline( hDC, ::x1, ::y1 + ( ::height + 1 ) * i, iif( ::lAdjRight, ::x2, x ), ::y1 + ( ::height + 1 ) * i )
       NEXT
@@ -1225,7 +1233,9 @@ METHOD LineOut( nstroka, vybfld, hDC, lSelected, lClear ) CLASS HBrowse
    LOCAL j, ob, bw, bh, hBReal
    LOCAL oldBkColor, oldTColor
    LOCAL oBrushLine := iif( lSelected, ::brushSel, ::brush )
-   LOCAL oBrushSele := iif( vybfld >= 1, HBrush():Add( ::htbColor ), Nil )
+   LOCAL nLineBack := Iif( lSelected, ::bColorSel, ::bColor )
+   LOCAL nLineText := Iif( lSelected, ::tColorSel, ::tColor )
+   LOCAL oBrushSele := Iif( vybfld >= 1 .AND. ::htbColor != Nil, HBrush():Add( ::htbColor ), Nil )
    LOCAL lColumnFont := .F.
    LOCAL aCores, oColumn, oCB, aCB, block, oCellBrush
 
@@ -1236,8 +1246,8 @@ METHOD LineOut( nstroka, vybfld, hDC, lSelected, lClear ) CLASS HBrowse
       Eval( ::bLineOut, Self, lSelected )
    ENDIF
    IF ::nRecords > 0
-      oldBkColor := hwg_Setbkcolor( hDC, iif( lSelected,::bcolorSel,::bcolor ) )
-      oldTColor  := hwg_Settextcolor( hDC, iif( lSelected,::tcolorSel,::tcolor ) )
+      oldBkColor := hwg_Setbkcolor( hDC, nLineBack )
+      oldTColor  := hwg_Settextcolor( hDC, nLineText )
       nCol := ::nPaintCol := iif( ::freeze > 0, 1, ::nLeftCol )
       ::nPaintRow := nstroka
 
@@ -1303,10 +1313,10 @@ METHOD LineOut( nstroka, vybfld, hDC, lSelected, lClear ) CLASS HBrowse
                ELSE
                   hwg_Settextcolor( hDC, ;
                      iif( oColumn:tColor != Nil, oColumn:tColor, ;
-                     iif( vybfld == i, ::httcolor, iif( lSelected,::tcolorSel,::tcolor ) ) ) )
+                     iif( vybfld == i .AND. ::httColor != Nil, ::httColor, nLineText ) ) )
                   hwg_Setbkcolor( hDC, ;
                      iif( oColumn:bColor != Nil, oColumn:bColor, ;
-                     iif( vybfld == i, ::htbcolor, iif( lSelected,::bcolorSel,::bcolor ) ) ) )
+                     iif( vybfld == i .AND. ::htbColor != Nil, ::htbColor, nLineBack ) ) )
 
                   IF oColumn:oFont != Nil
                      hwg_Selectobject( hDC, oColumn:oFont:handle )
@@ -2165,6 +2175,7 @@ STATIC FUNCTION VldBrwEdit( oBrw, fipos, lAppM, lMemo )
       oBrw:lAppMode := .F.
       IF lAppM
          oBrw:rowPos := Max( 1, Min( oBrw:nRecords, oBrw:rowCount ) )
+         oBrw:Refresh()
       ENDIF
    ELSE
 

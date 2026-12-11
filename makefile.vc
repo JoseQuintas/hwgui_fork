@@ -147,7 +147,7 @@ $(OBJ_DIR)\resource.obj : $(SRC_DIR)\resource.c
   cl $(CFLAGS) /c /I$(INC_DIR) /I$(HRB_DIR)\include /Fo$@ $**
 $(OBJ_DIR)\richedit.obj  : $(SRC_DIR)\richedit.c
   cl $(CFLAGS) /c /I$(INC_DIR) /I$(HRB_DIR)\include /Fo$@ $**
-$(OBJ_DIR)\shellapi.obj : $(SRC_DIR)\shellapi.c
+$(OBJ_DIR)\shellapi.obj : $(CROSS_DIR)\shellapi.c
   cl $(CFLAGS) /c /I$(INC_DIR) /I$(HRB_DIR)\include /Fo$@ $**
 $(OBJ_DIR)\window.obj   : $(SRC_DIR)\window.c
   cl $(CFLAGS) /c /I$(INC_DIR) /I$(HRB_DIR)\include /Fo$@ $**

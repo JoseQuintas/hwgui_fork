@@ -24,7 +24,7 @@
 {win}source/winapi/registry.c
 {win}source/winapi/resource.c
 {win}source/winapi/richedit.c
-{win}source/winapi/shellapi.c
+source/cross/shellapi.c
 {win}source/winapi/window.c
 {win}source/winapi/wprint.c
 {win}source/winapi/c_ipaddr.c

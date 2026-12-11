@@ -738,25 +738,6 @@ HB_FUNC( HWG_RUNCONSAPP )
 }
 
 
-/* ---------------------------------------------------------------------
- *  Shell execute (GTK4)
- *
- *  gtk_show_uri() was removed.  The recommended replacement is
- *  g_app_info_launch_default_for_uri().  It returns FALSE if no
- *  application is registered for the scheme.
- * ------------------------------------------------------------------- */
-HB_FUNC( HWG_SHELLEXECUTE )
-{
-    const gchar *uri = hb_parc( 1 );
-    GError *error = NULL;
-    gboolean ok = g_app_info_launch_default_for_uri( uri, NULL, &error );
-
-    if( error )
-        g_error_free( error );
-
-    hb_retl( ok );
-}
-
 HB_FUNC( HWG_GETCENTURY )
 {
     HB_BOOL centset = hb_setGetCentury();

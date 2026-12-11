@@ -15,6 +15,33 @@
  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 */
 
+2026-12-10 22:37 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
+  - source/winapi/shellapi.c
+  + source/cross/shellapi.c
+  * source/gtk/misc.c
+  * source/gtk4/misc.c
+    ! Share HWG_SHELLEXECUTE across WinAPI and GTK. Keep the native
+      Windows implementation, use xdg-open on Linux, and resolve
+      relative paths against the supplied directory.
+  * hwgui.hbm
+  * hwguiGTK4.hbm
+  * makefile.gcc
+  * makefile.pc
+  * makefile.vc
+  * makefile.wc
+    ! Build shellapi.c from source/cross and list shared sources
+      once in hwgui.hbm.
+  * source/gtk4/control.c
+  * source/gtk4/hpanel.prg
+    ! Dock the main window status panel at the bottom and use its
+      GTK allocation to position status fields.
+  * source/gtk4/hbrowse.prg
+    ! Use theme colors for headers and separators, including KDE
+      Breeze header colors, and align dark selection with WinAPI.
+    ! Refresh the browse after leaving append mode.
+  + samples/chartwebclass.prg
+    + Demonstrate bar, line, and pie charts using WEBCHART.
+
 2026-12-10 22:34 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
   * source/gtk4/hprogres.prg
     ! Create the GTK4 progress control before presenting its dialog.

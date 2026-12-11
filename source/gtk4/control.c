@@ -2170,61 +2170,81 @@ HB_FUNC( HWG_CREATEPANEL )
     handle = (GObject*) HB_GETHANDLE( GetObjectVar( temp, "HANDLE" ) );
 
     fbox = (GtkFixed*) gtk_fixed_new();
-    hbox = gtk_box_new( GTK_ORIENTATION_HORIZONTAL, 0 );
-    vbox = gtk_box_new( GTK_ORIENTATION_VERTICAL,   0 );
 
-    if( ( ulStyle & SS_OWNERDRAW ) == SS_OWNERDRAW ) {
-        hCtrl = gtk_drawing_area_new();
-        g_object_set_data( (GObject*) hCtrl, "draw", (gpointer) hCtrl );
-    } else {
-        hCtrl = gtk_box_new( GTK_ORIENTATION_HORIZONTAL, 0 );
-    }
-
-    gtk_box_append( GTK_BOX( hbox ), vbox );
-
-    if( ulStyle & WS_VSCROLL )
+    if( hb_parl( 8 ) )
     {
-        GtkAdjustment *adjV = gtk_adjustment_new( 0.0, 0.0, 101.0, 1.0, 10.0, 10.0 );
-        vscroll = gtk_scrollbar_new( GTK_ORIENTATION_VERTICAL, adjV );
-        hwg_set_size_request( vscroll, 16, -1 );
-        gtk_widget_set_hexpand( vscroll, FALSE );
-        gtk_widget_set_vexpand( vscroll, TRUE );
-        gtk_widget_set_visible( vscroll, TRUE );
-        gtk_box_append( GTK_BOX( hbox ), vscroll );
-
-        temp = HB_PUTHANDLE( NULL, adjV );
-        SetObjectVar( pObject, "_HSCROLLV", temp );
-        hb_itemRelease( temp );
-
-        SetWindowObject( (GtkWidget*) adjV, pObject );
-        set_signal( (gpointer) adjV, "value-changed", WM_VSCROLL, 0, 0 );
+        /* Dock the status panel over the main window's bottom edge.
+         * The drawing area fills the overlay and GTK owns its allocation. */
+        GtkWidget *overlay = gtk_window_get_child( GTK_WINDOW( handle ) );
+        hbox = gtk_overlay_new();
+        hCtrl = gtk_drawing_area_new();
+        g_object_set_data( G_OBJECT( hCtrl ), "draw", hCtrl );
+        hwg_set_size_request( hCtrl, -1, nHeight );
+        gtk_overlay_set_child( GTK_OVERLAY( hbox ), hCtrl );
+        gtk_overlay_add_overlay( GTK_OVERLAY( hbox ), GTK_WIDGET( fbox ) );
+        gtk_widget_set_halign( hbox, GTK_ALIGN_FILL );
+        gtk_widget_set_valign( hbox, GTK_ALIGN_END );
+        gtk_overlay_add_overlay( GTK_OVERLAY( overlay ), hbox );
     }
+    else
+    {
+        hbox = gtk_box_new( GTK_ORIENTATION_HORIZONTAL, 0 );
+        vbox = gtk_box_new( GTK_ORIENTATION_VERTICAL,   0 );
 
-    gtk_widget_set_hexpand( GTK_WIDGET( fbox ), TRUE );
-    gtk_widget_set_vexpand( GTK_WIDGET( fbox ), TRUE );
-    gtk_box_append( GTK_BOX( vbox ), GTK_WIDGET( fbox ) );
-    gtk_fixed_put( fbox, hCtrl, 0, 0 );
+        if( ( ulStyle & SS_OWNERDRAW ) == SS_OWNERDRAW ) {
+            hCtrl = gtk_drawing_area_new();
+            g_object_set_data( (GObject*) hCtrl, "draw", (gpointer) hCtrl );
+        } else {
+            hCtrl = gtk_box_new( GTK_ORIENTATION_HORIZONTAL, 0 );
+        }
 
-    if( ulStyle & WS_HSCROLL ) {
-        GtkAdjustment *adjH = gtk_adjustment_new( 0.0, 0.0, 101.0, 1.0, 10.0, 10.0 );
-        hscroll = gtk_scrollbar_new( GTK_ORIENTATION_HORIZONTAL, adjH );
-        gtk_box_append( GTK_BOX( vbox ), hscroll );
+        gtk_box_append( GTK_BOX( hbox ), vbox );
 
-        temp = HB_PUTHANDLE( NULL, adjH );
-        SetObjectVar( pObject, "_HSCROLLH", temp );
-        hb_itemRelease( temp );
+        if( ulStyle & WS_VSCROLL )
+        {
+            GtkAdjustment *adjV = gtk_adjustment_new( 0.0, 0.0, 101.0, 1.0, 10.0, 10.0 );
+            vscroll = gtk_scrollbar_new( GTK_ORIENTATION_VERTICAL, adjV );
+            hwg_set_size_request( vscroll, 16, -1 );
+            gtk_widget_set_hexpand( vscroll, FALSE );
+            gtk_widget_set_vexpand( vscroll, TRUE );
+            gtk_widget_set_visible( vscroll, TRUE );
+            gtk_box_append( GTK_BOX( hbox ), vscroll );
 
-        SetWindowObject( (GtkWidget*) adjH, pObject );
-        set_signal( (gpointer) adjH, "value-changed", WM_HSCROLL, 0, 0 );
-    }
+            temp = HB_PUTHANDLE( NULL, adjV );
+            SetObjectVar( pObject, "_HSCROLLV", temp );
+            hb_itemRelease( temp );
 
-    box = getFixedBox( handle );
-    if( box ) {
-        gtk_fixed_put( box, hbox, hb_parni( 4 ), hb_parni( 5 ) );
-        hwg_set_size_request( hbox, nWidth, nHeight );
-        if( vscroll ) nWidth  -= 12;
-        if( hscroll ) nHeight -= 12;
-        hwg_set_size_request( hCtrl, nWidth, nHeight );
+            SetWindowObject( (GtkWidget*) adjV, pObject );
+            set_signal( (gpointer) adjV, "value-changed", WM_VSCROLL, 0, 0 );
+        }
+
+        gtk_widget_set_hexpand( GTK_WIDGET( fbox ), TRUE );
+        gtk_widget_set_vexpand( GTK_WIDGET( fbox ), TRUE );
+        gtk_box_append( GTK_BOX( vbox ), GTK_WIDGET( fbox ) );
+        gtk_fixed_put( fbox, hCtrl, 0, 0 );
+
+        if( ulStyle & WS_HSCROLL ) {
+            GtkAdjustment *adjH = gtk_adjustment_new( 0.0, 0.0, 101.0, 1.0, 10.0, 10.0 );
+            hscroll = gtk_scrollbar_new( GTK_ORIENTATION_HORIZONTAL, adjH );
+            gtk_box_append( GTK_BOX( vbox ), hscroll );
+
+            temp = HB_PUTHANDLE( NULL, adjH );
+            SetObjectVar( pObject, "_HSCROLLH", temp );
+            hb_itemRelease( temp );
+
+            SetWindowObject( (GtkWidget*) adjH, pObject );
+            set_signal( (gpointer) adjH, "value-changed", WM_HSCROLL, 0, 0 );
+        }
+
+        box = getFixedBox( handle );
+        if( box ) {
+            gtk_fixed_put( box, hbox, hb_parni( 4 ), hb_parni( 5 ) );
+            hwg_set_size_request( hbox, nWidth, nHeight );
+            if( vscroll ) nWidth  -= 12;
+            if( hscroll ) nHeight -= 12;
+            hwg_set_size_request( hCtrl, nWidth, nHeight );
+        }
+
     }
 
     g_object_set_data( (GObject*) hCtrl, "fbox", (gpointer) fbox );
@@ -3144,6 +3164,13 @@ HB_FUNC( HWG_GETTHEMECOLORS )
         {
             hb_arraySetNL( aColors, 1, hwg_gdk_color( &bg ) );
             hb_arraySetNL( aColors, 2, hwg_gdk_color( &fg ) );
+        }
+
+        if( gtk_style_context_lookup_color( context, "theme_header_background_breeze", &bg ) &&
+            gtk_style_context_lookup_color( context, "theme_header_foreground_breeze", &fg ) )
+        {
+            hb_arraySetNL( aColors, 6, hwg_gdk_color( &bg ) );
+            hb_arraySetNL( aColors, 7, hwg_gdk_color( &fg ) );
         }
     }
 

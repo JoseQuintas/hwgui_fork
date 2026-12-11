@@ -1,17 +1,20 @@
 /*
  * $Id$
  *
- * HWGUI - Harbour Win32 GUI library source code:
+ * HWGUI - Harbour GUI library source code:
  * Shell API wrappers
  *
  * Copyright 2002 Alexander S.Kresin <alex@kresin.ru>
  * www - http://www.kresin.ru
 */
 
+#include "hbapi.h"
+
+#if defined( HB_OS_WIN )
+
 #include "hwingui.h"
 #include <shlobj.h>
 
-#include "hbapi.h"
 #include "hbapiitm.h"
 
 #include "incomp_pointer.h"
@@ -220,3 +223,54 @@ HB_FUNC( HWG_SHELLEXECUTE )
    hb_strfree( hDirectory );
 #endif
 }
+
+#else
+
+#include <gio/gio.h>
+
+HB_FUNC( HWG_SHELLEXECUTE )
+{
+   const char * target = hb_parc( 1 );
+   const char * operation = hb_parc( 2 );
+   const char * directory = hb_parc( 4 );
+   gchar * scheme;
+   gchar * path = NULL;
+   gboolean opened;
+
+   if( !target || !*target ||
+       ( operation && *operation && g_ascii_strcasecmp( operation, "open" ) != 0 ) )
+   {
+      hb_retl( HB_FALSE );
+      return;
+   }
+
+   scheme = g_uri_parse_scheme( target );
+   if( !scheme && !g_path_is_absolute( target ) && directory && *directory )
+      path = g_build_filename( directory, target, NULL );
+
+#if defined( HB_OS_LINUX )
+   {
+      gchar * absolute = scheme ? NULL : g_canonicalize_filename( path ? path : target, NULL );
+      gchar * argv[] = { ( gchar * ) "xdg-open", absolute ? absolute : ( gchar * ) target, NULL };
+
+      opened = g_spawn_async( NULL, argv, NULL, G_SPAWN_SEARCH_PATH,
+                              NULL, NULL, NULL, NULL );
+      g_free( absolute );
+   }
+#else
+   {
+      GFile * file = g_file_new_for_commandline_arg( path ? path : target );
+      gchar * uri = g_file_get_uri( file );
+
+      opened = g_app_info_launch_default_for_uri( uri, NULL, NULL );
+      g_free( uri );
+      g_object_unref( file );
+   }
+#endif
+
+   hb_retl( opened );
+   g_free( path );
+   g_free( scheme );
+}
+
+#endif

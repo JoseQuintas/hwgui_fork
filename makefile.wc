@@ -529,7 +529,7 @@ $(OBJ_DIR)\resource.obj : $(SRC_DIR)\resource.c
 $(OBJ_DIR)\richedit.obj : $(SRC_DIR)\richedit.c
    $(CC_EXE) $(CFLAGS) -fo$@ $**
 
-$(OBJ_DIR)\shellapi.obj : $(SRC_DIR)\shellapi.c
+$(OBJ_DIR)\shellapi.obj : $(CROSS_DIR)\shellapi.c
    $(CC_EXE) $(CFLAGS) -fo$@ $**
 
 $(OBJ_DIR)\window.obj : $(SRC_DIR)\window.c
