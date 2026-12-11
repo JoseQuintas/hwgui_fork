@@ -15,6 +15,13 @@
  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 */
 
+2026-12-11 01:28 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
+  * source/gtk4/drawtext.c
+    ! Scale bordered SAY text and render regular text in semibold
+      to match the WinAPI appearance. In the PDV layout test, the
+      visible digits kept their 11px height after increasing the weight.
+      GET rendering was unchanged.
+
 2026-12-11 00:49 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
   * source/gtk4/control.c
   * source/gtk4/drawtext.c

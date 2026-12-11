@@ -399,6 +399,13 @@ static void hwg_apply_font_to_widget( GtkWidget *w, PangoFontDescription *font )
     {
         pAttrs = pango_attr_list_new();
         pango_attr_list_insert( pAttrs, pango_attr_font_desc_new( font ) );
+        /* Match the smaller text painted by the bordered WinAPI STATIC. */
+        if( gtk_widget_has_css_class( w, "hwg-static-border" ) )
+        {
+            pango_attr_list_insert( pAttrs, pango_attr_scale_new( 0.75 ) );
+            if( pango_font_description_get_weight( font ) == PANGO_WEIGHT_NORMAL )
+                pango_attr_list_insert( pAttrs, pango_attr_weight_new( PANGO_WEIGHT_SEMIBOLD ) );
+        }
         gtk_label_set_attributes( GTK_LABEL( w ), pAttrs );
         pango_attr_list_unref( pAttrs );
     }
