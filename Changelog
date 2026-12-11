@@ -15,6 +15,13 @@
  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 */
 
+2026-12-10 22:34 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
+  * source/gtk4/hprogres.prg
+    ! Create the GTK4 progress control before presenting its dialog.
+      Keep the parent blocked while processing pending GTK events.
+    ! Throttle indeterminate redraws and reset the refresh timer when
+      starting another phase.
+
 2026-12-10 21:54 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
   * source/gtk4/hprogres.prg
     ! Clear the native progress bar handle when its control closes

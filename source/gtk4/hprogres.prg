@@ -19,8 +19,7 @@
  *
  * NOTE
  * ----
- * This file needs no changes for GTK4.  It relies exclusively on the
- * hwg_* abstraction layer:
+ * This class relies on the hwg_* abstraction layer:
  *
  *   - hwg_Createprogressbar  → GtkProgressBar        (control.c)
  *   - hwg_Updateprogressbar  → gtk_progress_bar_pulse
@@ -43,6 +42,7 @@ CLASS HProgressBar INHERIT HControl
    DATA  lNewBox
    DATA  nCount INIT 0
    DATA  nLimit
+   DATA  nLastRefresh INIT 0
 
    METHOD New( oWndParent, nId, nLeft, nTop, nWidth, nHeight, maxPos, nRange, bInit, bSize, bPaint, ctooltip )
    METHOD NewBox( cTitle, nLeft, nTop, nWidth, nHeight, maxPos, nRange , bExit )
@@ -71,6 +71,8 @@ METHOD New( oWndParent, nId, nLeft, nTop, nWidth, nHeight, maxPos, nRange, bInit
 /* Removed: bInit, bSize, bPaint, ctooltip */
 METHOD NewBox( cTitle, nLeft, nTop, nWidth, nHeight, maxPos, nRange, bExit ) CLASS HProgressBar
 
+   LOCAL hOwner := hwg_GetActiveWindow()
+
    ::style   := WS_CHILD + WS_VISIBLE
    nWidth := iif( nWidth == Nil, 220, nWidth )
    nHeight := iif( nHeight == Nil, 60, nHeight )
@@ -94,11 +96,14 @@ METHOD NewBox( cTitle, nLeft, nTop, nWidth, nHeight, maxPos, nRange, bExit ) CLA
       ::oParent:bDestroy := bExit
    ENDIF
 
-   ACTIVATE DIALOG ::oParent NOMODAL
-
    ::id := ::NewId()
    ::Activate()
    ::oParent:AddControl( Self )
+
+   // Keep the owner blocked while this modeless dialog is pumped by Step().
+   hwg_Set_Modal( ::oParent:handle, hOwner )
+   ACTIVATE DIALOG ::oParent NOMODAL
+   hwg_ProcessMessage()
 
    RETURN Self
 
@@ -114,8 +119,19 @@ METHOD Activate() CLASS HProgressBar
 
 METHOD Increment() CLASS HProgressBar
 
+   LOCAL nNow
+
    IF !Empty( ::handle )
-      hwg_Updateprogressbar( ::handle )
+      IF !::lNewBox
+         hwg_Updateprogressbar( ::handle )
+      ELSE
+         nNow := hb_MilliSeconds()
+         IF Abs( nNow - ::nLastRefresh ) >= 50
+            ::nLastRefresh := nNow
+            hwg_Updateprogressbar( ::handle )
+            hwg_ProcessMessage()
+         ENDIF
+      ENDIF
    ENDIF
 
    RETURN Nil
@@ -160,6 +176,7 @@ METHOD RESET() CLASS HProgressBar
 
    IF !Empty( ::handle )
       ::nCount := 0
+      ::nLastRefresh := 0
       hwg_Resetprogressbar( ::handle )
    ENDIF
 
