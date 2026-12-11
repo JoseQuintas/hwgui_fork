@@ -59,7 +59,8 @@ Source code:
 
 
 editor.hbp        Makefile for hbmk2 utility
-editor_linux.hbp  Makefile for hbmk2 utility on GTK/LINUX
+editor.hbp        hbmk2 project (builds hw_editor)
+editor_GTK4.hbp   hbmk2 project for GTK4 (builds hw_editor)
 
 
 -------------------------- EOF of Readme.txt -------------------------

@@ -1208,7 +1208,7 @@ struct qrcodegen_Segment result;
 size_t len;
 int bitLen, accumCount;
 unsigned int accumData;
-char *temp;
+const char *temp;
 
 	assert(text != NULL);
 	/* struct qrcodegen_Segment result; */
@@ -1224,7 +1224,7 @@ char *temp;
 	/* unsigned int */ accumData = 0;
 	/* int */ accumCount = 0;
 	for (; *text != '\0'; text++) {
-		/* const char */ temp = strchr(ALPHANUMERIC_CHARSET, *text);
+		temp = strchr(ALPHANUMERIC_CHARSET, *text);
 		assert(temp != NULL);
 		accumData = accumData * 45 + (unsigned int)(temp - ALPHANUMERIC_CHARSET);
 		accumCount++;

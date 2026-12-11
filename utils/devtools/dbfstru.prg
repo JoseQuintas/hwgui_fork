@@ -36,7 +36,7 @@
 
 MEMVAR HF_NAME,HF_TYP,HF_LEN,HF_DEC
 MEMVAR F_NAME,F_TYP,F_LEN,F_DEC
-MEMVAR temps,n,nmax,dez,l,zz,DB
+MEMVAR temps,n,nmax,dez,l,zz,DB, CLIPPER
 //MEMVAR zahl,zl,zr
 
 // --------------------------------------------------

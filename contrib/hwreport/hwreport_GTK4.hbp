@@ -1,0 +1,15 @@
+-n -w3
+
+../../hwguiGTK4.hbc
+
+{linux}-static
+{linux}-d__LINUX__
+{linux}-d__GTK__
+
+-ohwreport
+
+hwreport.prg
+opensave.prg
+propert.prg
+printrpt.prg
+repexec.prg

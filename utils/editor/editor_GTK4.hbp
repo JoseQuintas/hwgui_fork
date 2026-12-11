@@ -1,0 +1,14 @@
+-n -w1
+
+../../hwguiGTK4.hbc
+hbct.hbc
+
+{linux}-static
+{linux}-d__LINUX__
+{linux}-d__GTK__
+
+-o./hw_editor
+
+editor.prg
+hcediext.prg
+calc.prg

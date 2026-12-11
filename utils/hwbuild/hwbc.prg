@@ -97,7 +97,7 @@ STATIC cFontMain := "", lProgressOn := .T., cExtView := ""
 FUNCTION Main( ... )
 
    LOCAL aParams := hb_aParams(), i, j, c, aFiles := {}, af, cTmp
-   LOCAL nPrj, lErr := .F., lGUI := .F., lLib := .F., lClean := .F., lNoGui := .F.
+   LOCAL nPrj, lGUI := .F., lLib := .F., lClean := .F., lNoGui := .F.
    LOCAL oComp, oGui, cLibsDop, cLibsPath, cGtLib
    LOCAL cSrcPath, cObjPath, cOutName, cFlagsPrg, cFlagsC, aUserPar := {}
    LOCAL cIniName := "hwbuild.ini", cMsgWrong := "Wrong command line option"
@@ -193,7 +193,6 @@ FUNCTION Main( ... )
             Aadd( aUserPar, Iif( (j := At("}",c))==0, Substr( c,2 ), Substr( c, 2, j-2 ) ) )
          ELSE
             _MsgStop( c, cMsgWrong )
-            lErr := .T.
             RETURN Nil
          ENDIF
       ENDIF
@@ -215,7 +214,6 @@ FUNCTION Main( ... )
                   c += ".prg"
                ELSE
                   _MsgStop( c, cMsgWrong )
-                  lErr := .T.
                   RETURN Nil
                ENDIF
             ENDIF
@@ -225,7 +223,7 @@ FUNCTION Main( ... )
    NEXT
 
 #ifndef __GUI
-   IF Empty( aFiles ) .OR. lErr
+   IF Empty( aFiles )
       OutStd( "HwBuild - HwGUI Builder " + HWB_VERSION )
       FOR i := 1 TO Len( aHelp )
          OutStd( hb_eol() + aHelp[i] )
@@ -985,7 +983,9 @@ STATIC FUNCTION FindHarbour()
 STATIC FUNCTION ReadIni( cFile )
 
    LOCAL cPath, hIni, aIni, arr, nSect, aSect, cTmp, i, key, nPos, cFam, oComp, oGui
-   LOCAL aEnv, aMsvc := Array(4), aEnvM
+#ifndef __PLATFORM__UNIX
+   LOCAL aEnv, aMsvc := Array(4)
+#endif
 
 #ifdef __PLATFORM__UNIX
    IF File( cPath := ( _CurrPath() + cFile ) ) .OR. ;
@@ -1170,8 +1170,7 @@ STATIC FUNCTION ReadIni( cFile )
                IF !Empty( aMsvc[4] := getenv( "LIBPATH" ) ) .AND. "Microsoft" $ aMsvc[4] .AND. ;
                   !Empty( aMsvc[3] := getenv( "LIB" ) ) .AND. !Empty( aMsvc[2] := getenv( "INCLUDE" ) ) ;
                   .AND. !Empty( aMsvc[1] := getenv( "PATH" ) )
-                  aEnvM := hb_ATokens( aMsvc[1], hb_osPathListSeparator() )
-                  FOR EACH cPath IN aEnv
+                  FOR EACH cPath IN hb_ATokens( aMsvc[1], hb_osPathListSeparator() )
                      IF File( _DropSlash(cPath) + hb_ps() + HCompiler():aDef[i,COMP_EXE] )
                         oComp:cPath := _DropSlash( cPath )
                         EXIT
@@ -2013,7 +2012,10 @@ METHOD Build( lClean, lSub ) CLASS HwProject
    LOCAL i, cCmd, cLine, cOut, cFullOut := "", lErr := .F., to, tc
    LOCAL cObjs := "", cFile, cExt, cBinary, cObjFile, cObjPath
    LOCAL aLibs, cLibs := "", a4Delete := {}, tStart := hb_DtoT( Date(), Seconds()-1 )
-   LOCAL aEnv, cResFile, cResList := ""
+   LOCAL aEnv, cResList := ""
+#ifndef __PLATFORM__UNIX
+   LOCAL cResFile
+#endif
    LOCAL cCompPath, cCompHrbLib, cCompGuiLib
 
    ::lBuildRes := ::lGuiLib

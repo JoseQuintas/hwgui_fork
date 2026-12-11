@@ -15,9 +15,6 @@
     *  GTK/Linux:  Yes
 
 #include "hwgui.ch"
-#ifdef __GTK__
-#include "gtk.ch"
-#endif
 
 * Define the number of maximal characters in an output line
 #define MAXCHARSPERLINE 25

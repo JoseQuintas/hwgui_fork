@@ -15,6 +15,33 @@
  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 */
 
+2026-12-11 18:43 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
+  + contrib/qrcode/qrdecode/qrdcode_GTK4.hbp
+  + contrib/hwreport/hwreport_GTK4.hbp
+  + utils/bincnt/file2hex_GTK4.hbp
+  + utils/dbc/dbchw_GTK4.hbp
+  + utils/debugger/hwgdebug_GTK4.hbp
+  + utils/devtools/memdump_GTK4.hbp
+  + utils/editor/editor_GTK4.hbp
+  + utils/statichelp/statichlpconv_GTK4.hbp
+  + utils/statichelp/statichlpsample_GTK4.hbp
+    + Add GTK4 build projects for nine utilities and examples.
+  * utils/editor/editor.hbp
+  * utils/editor/build.sh
+  * utils/editor/hbmk.sh
+  * utils/editor/Readme.txt
+    ! Build hw_editor to avoid a name collision with /usr/bin/editor.
+  * utils/statichelp/stathlpconv.prg
+  * utils/statichelp/stathlpsample.prg
+    ! Remove unused gtk.ch includes that cause macro redefinitions.
+  * contrib/qrcode/qrencode/qrcodegenerator.c
+    ! Preserve the const qualifier on the alphanumeric lookup result.
+  * utils/devtools/dbfstru.prg
+    ! Declare CLIPPER as a memory variable.
+  * utils/hwbuild/hwbc.prg
+    ! Remove assignments before early returns, scope platform-specific
+      locals to their build targets, and use the MSVC PATH for lookup.
+
 2026-12-11 10:30 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
   * source/gtk4/hbrowse.prg
     ! Defer creation of the append editor until after GTK finishes

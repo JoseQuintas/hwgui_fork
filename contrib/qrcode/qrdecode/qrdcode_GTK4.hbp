@@ -1,0 +1,11 @@
+-n
+
+../../../hwguiGTK4.hbc
+
+{linux}-static
+{linux}-d__LINUX__
+{linux}-d__GTK__
+
+-oqrdecode
+
+qrdecode.prg

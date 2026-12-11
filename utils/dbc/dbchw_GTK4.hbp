@@ -1,0 +1,16 @@
+-n -w1
+
+../../hwguiGTK4.hbc
+
+{linux}-static
+{linux}-d__LINUX__
+{linux}-d__GTK__
+
+-o../../bin/dbchw
+
+dbchw.prg
+commands.prg
+modistru.prg
+move.prg
+view.prg
+procs_c.c
