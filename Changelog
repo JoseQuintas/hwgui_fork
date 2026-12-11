@@ -15,6 +15,18 @@
  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 */
 
+2026-12-11 00:00 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
+  * source/gtk4/window.c
+    ! Dispatch size events after GTK allocates the window so anchored
+      controls follow resize and maximize.
+  * source/gtk4/hpanel.prg
+    ! Dock status panels at the bottom of dialogs as well as main windows.
+  * source/gtk4/control.c
+    ! Move browse scrollbars with the drawing area when resizing.
+  * source/gtk4/hbrowse.prg
+    ! Draw the thin browse frame after the grid and use single-pixel
+      vertical separators in the flat style.
+
 2026-12-10 22:37 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
   - source/winapi/shellapi.c
   + source/cross/shellapi.c

@@ -449,7 +449,7 @@ METHOD New( oWndParent, nId, nHeight, oFont, bInit, bPaint, bcolor, oStyle, aPar
 
 METHOD Activate() CLASS HPanelStS
 
-   IF ::oParent:type == WND_MAIN .AND. !Empty( ::oParent:handle )
+   IF AScan( { WND_MAIN, WND_DLG_NORESOURCE, WND_DLG_RESOURCE }, ::oParent:type ) > 0 .AND. !Empty( ::oParent:handle )
       ::handle := hwg_CreatePanel( Self, ::id, ::style, ::nLeft, ::nTop, ;
          ::nWidth, ::nHeight, .T. )
       ::Init()
@@ -514,7 +514,7 @@ METHOD Paint() CLASS HPanelStS
       ::oStyle := HStyle():New( { ::bColor }, 1, , 0.4, 0 )
    ENDIF
 
-   IF ::oParent:type == WND_MAIN
+   IF AScan( { WND_MAIN, WND_DLG_NORESOURCE, WND_DLG_RESOURCE }, ::oParent:type ) > 0
       ::nWidth := hwg_GetWindowRect( ::handle )[3]
    ENDIF
    ::oStyle:Draw( hDC, 0, 0, ::nWidth, ::nHeight )

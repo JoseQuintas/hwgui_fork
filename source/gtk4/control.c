@@ -1824,6 +1824,8 @@ HB_FUNC( HWG_CREATEBROWSE )
     }
 
     g_object_set_data( (GObject*) hbox, "draw", (gpointer) area );
+    g_object_set_data( G_OBJECT( hbox ), "vscroll", vscroll );
+    g_object_set_data( G_OBJECT( hbox ), "hscroll", hscroll );
 
     HB_RETHANDLE( hbox );
 }

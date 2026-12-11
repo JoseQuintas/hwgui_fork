@@ -789,7 +789,6 @@ METHOD Paint()  CLASS HBrowse
    aCoors := hwg_Getclientrect( ::area )
 
    IF hwg_BitAnd( ::style, WS_BORDER ) != 0
-      hwg_gtk_drawedge( hDC, aCoors[1], aCoors[2], aCoors[3] - 1, aCoors[4] - 1, 6 )
       i := 1
    ELSE
       i := 0
@@ -985,6 +984,14 @@ METHOD Paint()  CLASS HBrowse
       ENDIF
    ENDIF
 
+   IF hwg_BitAnd( ::style, WS_BORDER ) != 0
+      // Paint the frame last so the header and row backgrounds cannot cover it.
+      hwg_Fillrectalpha( hDC, 0, 0, 0, ::y2, ::sepColor, 1 )
+      hwg_Fillrectalpha( hDC, ::x2, 0, ::x2, ::y2, ::sepColor, 1 )
+      hwg_Fillrectalpha( hDC, 0, 0, ::x2, 0, ::sepColor, 1 )
+      hwg_Fillrectalpha( hDC, 0, ::y2, ::x2, ::y2, ::sepColor, 1 )
+   ENDIF
+
    hwg_Releasedc( ::area, hDC )
    ::lRefrHead := .T.
    ::lRefrLinesOnly := .F.
@@ -1115,14 +1122,12 @@ METHOD HeaderOut( hDC ) CLASS HBrowse
             hwg_Selectobject( hDC, ::oPenSep:handle )
             hwg_Drawline( hDC, x - 2, y1, x - 2, ::y1 + ( ::height + 1 ) * nRows )
          ELSE
-            hwg_Selectobject( hDC, ::oPenHdr:handle )
-            hwg_Drawline( hDC, x - 1, y1, x - 1, ::y1 + ( ::height + 1 ) * nRows )
+            hwg_Fillrectalpha( hDC, x - 1, y1, x - 1, ::y1 + ( ::height + 1 ) * nRows, ::sepColorHdr, 1 )
          ENDIF
       ENDIF
       x += xSize
       IF ::lDispSep .AND. !::lAdjRight .AND. fif == Len( ::aColumns )
-         hwg_Selectobject( hDC, ::oPenHdr:handle )
-         hwg_Drawline( hDC, x - 1, y1, x - 1, ::y1 + ( ::height + 1 ) * nRows )
+         hwg_Fillrectalpha( hDC, x - 1, y1, x - 1, ::y1 + ( ::height + 1 ) * nRows, ::sepColorHdr, 1 )
       ENDIF
       fif := iif( fif = ::freeze, ::nLeftCol, fif + 1 )
       IF fif > Len( ::aColumns )

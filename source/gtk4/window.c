@@ -1220,21 +1220,47 @@ static gboolean cb_close_request( GtkWindow *window, gpointer user_data )
     return TRUE;
 }
 
-static void cb_window_default_size_notify( GObject *obj, GParamSpec *pspec, gpointer user_data )
+static gboolean dispatch_window_resize( gpointer data )
 {
-    GtkWidget *w = GTK_WIDGET( obj );
-    int width  = gtk_widget_get_width( w );
-    int height = gtk_widget_get_height( w );
-    HB_LONG p3 = ( ( (HB_ULONG) width  & 0xFFFF ) |
-    ( ( (HB_ULONG) height << 16 ) & 0xFFFF0000 ) );
+    GtkWidget * observer = GTK_WIDGET( data );
+    GtkRoot * root = gtk_widget_get_root( observer );
 
-    HB_SYMBOL_UNUSED( pspec );
-    HB_SYMBOL_UNUSED( user_data );
+    g_object_set_data( G_OBJECT( observer ), "hwg-resize-pending", NULL );
+    if( GTK_IS_WINDOW( root ) && !hwg_is_dead( G_OBJECT( root ) ) )
+    {
+        HB_ULONG width = gtk_widget_get_width( observer );
+        HB_ULONG height = gtk_widget_get_height( observer );
+        HB_LONG size = ( HB_LONG ) ( ( width & 0xffff ) | ( ( height & 0xffff ) << 16 ) );
 
-    if( hwg_is_dead( (GObject*) w ) )
-        return;
+        if( width && height )
+            hwg_dispatch_onevent( GTK_WIDGET( root ), WM_SIZE, 0, size );
+    }
 
-    hwg_dispatch_onevent( w, WM_SIZE, 0, p3 );
+    return G_SOURCE_REMOVE;
+}
+
+static void cb_window_resize( GtkDrawingArea * observer, int width, int height, gpointer data )
+{
+    HB_SYMBOL_UNUSED( width );
+    HB_SYMBOL_UNUSED( height );
+    HB_SYMBOL_UNUSED( data );
+
+    /* Run Harbour anchors after GTK has finished allocating the window. */
+    if( !g_object_get_data( G_OBJECT( observer ), "hwg-resize-pending" ) )
+    {
+        g_object_set_data( G_OBJECT( observer ), "hwg-resize-pending", GINT_TO_POINTER( TRUE ) );
+        g_idle_add_full( G_PRIORITY_DEFAULT_IDLE, dispatch_window_resize,
+                         g_object_ref( observer ), g_object_unref );
+    }
+}
+
+static void observe_window_resize( GtkWidget * overlay )
+{
+    GtkWidget * observer = gtk_drawing_area_new();
+
+    gtk_widget_set_can_target( observer, FALSE );
+    gtk_overlay_add_overlay( GTK_OVERLAY( overlay ), observer );
+    g_signal_connect( observer, "resize", G_CALLBACK( cb_window_resize ), NULL );
 }
 
 
@@ -1716,20 +1742,7 @@ HB_FUNC( HWG_INITMAINWINDOW )
     g_signal_connect( G_OBJECT( hWnd ), "destroy",
                       G_CALLBACK( cb_window_destroyed ), NULL );
 
-    g_signal_connect( G_OBJECT( hWnd ), "notify::default-width",
-                      G_CALLBACK( cb_window_default_size_notify ), NULL );
-    g_signal_connect( G_OBJECT( hWnd ), "notify::default-height",
-                      G_CALLBACK( cb_window_default_size_notify ), NULL );
-    /*
-     * Maximizing/unmaximizing changes the window's actual allocated
-     * size without touching its "default-width"/"default-height"
-     * properties (those just hold the restore size), so the notifies
-     * above never fire on maximize -- WM_SIZE was never dispatched to
-     * the .prg, and anything an ON SIZE handler repositions/resizes
-     * (like a browse's scrollbars) went stale.  Watch "maximized" too.
-     */
-    g_signal_connect( G_OBJECT( hWnd ), "notify::maximized",
-                      G_CALLBACK( cb_window_default_size_notify ), NULL );
+    observe_window_resize( overlay );
 
     if( hMainWindow != NULL && hMainWindow != hWnd )
     {
@@ -1802,12 +1815,7 @@ HB_FUNC( HWG_CREATEDLG )
     g_signal_connect( G_OBJECT( hWnd ), "destroy",
                       G_CALLBACK( cb_window_destroyed ), NULL );
 
-    g_signal_connect( G_OBJECT( hWnd ), "notify::default-width",
-                      G_CALLBACK( cb_window_default_size_notify ), NULL );
-    g_signal_connect( G_OBJECT( hWnd ), "notify::default-height",
-                      G_CALLBACK( cb_window_default_size_notify ), NULL );
-    g_signal_connect( G_OBJECT( hWnd ), "notify::maximized",
-                      G_CALLBACK( cb_window_default_size_notify ), NULL );
+    observe_window_resize( overlay );
 
     HB_RETHANDLE( hWnd );
 }
