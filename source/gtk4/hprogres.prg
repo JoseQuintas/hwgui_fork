@@ -47,7 +47,8 @@ CLASS HProgressBar INHERIT HControl
    METHOD New( oWndParent, nId, nLeft, nTop, nWidth, nHeight, maxPos, nRange, bInit, bSize, bPaint, ctooltip )
    METHOD NewBox( cTitle, nLeft, nTop, nWidth, nHeight, maxPos, nRange , bExit )
    METHOD Activate()
-   METHOD Increment() INLINE hwg_Updateprogressbar( ::handle )
+   METHOD Increment()
+   METHOD End()
    METHOD Step()
    METHOD SET( cTitle, nPos )
    METHOD RESET()
@@ -111,17 +112,29 @@ METHOD Activate() CLASS HProgressBar
 
    RETURN Nil
 
-METHOD Step() CLASS HProgressBar
+METHOD Increment() CLASS HProgressBar
 
-   ::nCount ++
-   IF ::nCount == ::nLimit
-      ::nCount := 0
+   IF !Empty( ::handle )
       hwg_Updateprogressbar( ::handle )
    ENDIF
 
    RETURN Nil
 
+METHOD Step() CLASS HProgressBar
+
+   ::nCount ++
+   IF ::nCount == ::nLimit
+      ::nCount := 0
+      ::Increment()
+   ENDIF
+
+   RETURN Nil
+
 METHOD SET( cTitle, nPos ) CLASS HProgressBar
+
+   IF Empty( ::handle )
+      RETURN Nil
+   ENDIF
 
    IF cTitle != Nil
       hwg_Setwindowtext( ::oParent:handle, cTitle )
@@ -145,7 +158,7 @@ METHOD SET( cTitle, nPos ) CLASS HProgressBar
 
 METHOD RESET() CLASS HProgressBar
 
-   IF ::handle != NIL
+   IF !Empty( ::handle )
       ::nCount := 0
       hwg_Resetprogressbar( ::handle )
    ENDIF
@@ -154,10 +167,22 @@ METHOD RESET() CLASS HProgressBar
 
 METHOD CLOSE() CLASS HProgressBar
 
-   IF ::lNewBox
-      hwg_EndDialog( ::oParent:handle )
-   ELSE
-      HWG_DestroyWindow( ::handle )
+   IF !Empty( ::handle )
+      IF ::lNewBox
+         hwg_EndDialog( ::oParent:handle )
+      ELSE
+         ::oParent:DelControl( Self )
+         ::handle := Nil
+      ENDIF
+   ENDIF
+
+   RETURN Nil
+
+METHOD End() CLASS HProgressBar
+
+   IF !Empty( ::handle )
+      ::Super:End()
+      ::handle := Nil
    ENDIF
 
    RETURN Nil

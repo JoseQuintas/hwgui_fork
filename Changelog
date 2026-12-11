@@ -15,6 +15,12 @@
  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 */
 
+2026-12-10 21:54 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
+  * source/gtk4/hprogres.prg
+    ! Clear the native progress bar handle when its control closes
+      and ignore updates after teardown. Detach closed embedded bars
+      from their parent window.
+
 2026-12-10 07:50 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
   * source/gtk4/hbrowse.prg
     ! Support lCellCursor for cell selection and column navigation
