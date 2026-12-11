@@ -15,6 +15,12 @@
  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 */
 
+2026-12-11 10:30 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
+  * source/gtk4/hbrowse.prg
+    ! Defer creation of the append editor until after GTK finishes
+      drawing the browse. Verified with 200 rows by moving to the
+      bottom, returning to the first row, and invoking Append().
+
 2026-12-11 01:28 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
   * source/gtk4/drawtext.c
     ! Scale bordered SAY text and render regular text in semibold

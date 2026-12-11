@@ -36,6 +36,7 @@
 #include "hbclass.ch"
 
 #define WM_HWG_BROWSE_POS_CHANGED  0x8051
+#define WM_HWG_BROWSE_APPEND_EDIT  0x8052
 
 #ifndef WM_MOUSEWHEEL
 #define WM_MOUSEWHEEL 522
@@ -325,6 +326,15 @@ METHOD onEvent( msg, wParam, lParam )  CLASS HBrowse
       IF msg == WM_HWG_BROWSE_POS_CHANGED
          IF ::bPosChanged != Nil
             Eval( ::bPosChanged, Self, ::nCurrent )
+         ENDIF
+         RETURN 0
+      ENDIF
+
+      IF msg == WM_HWG_BROWSE_APPEND_EDIT
+         IF !::lEditing .AND. ::rowCount > 0
+            ::lAppMode := .T.
+            ::Edit()
+            ::lAppMode := .F.
          ENDIF
          RETURN 0
       ENDIF
@@ -996,6 +1006,11 @@ METHOD Paint()  CLASS HBrowse
    ::lRefrHead := .T.
    ::lRefrLinesOnly := .F.
    ::rowPosOld := ::rowPos
+   IF ::lAppMode .AND. ::rowCount > 0
+      // Create the editor after GTK finishes snapshotting the widget tree.
+      hwg_PostMessage( ::area, WM_HWG_BROWSE_APPEND_EDIT, 0, 0 )
+   ENDIF
+   ::lAppMode := .F.
    tmp := Eval( ::bRecno, Self )
    IF ::recCurr != tmp
       ::recCurr := tmp
@@ -1005,11 +1020,6 @@ METHOD Paint()  CLASS HBrowse
       ENDIF
    ENDIF
 
-   IF ::lAppMode .AND. ::rowCount > 0
-      ::Edit()
-   ENDIF
-
-   ::lAppMode := .F.
 
    RETURN Nil
 
