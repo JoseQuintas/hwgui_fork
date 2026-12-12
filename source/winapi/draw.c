@@ -1995,7 +1995,7 @@ HB_FUNC( HWG_OPENIMAGE )
             pPic->lpVtbl->get_Handle( pPic, &oHnd );
             #endif
             if( oHnd )
-                  hRetResult = ( HBITMAP ) CopyImage( ( HBITMAP ) ( uintptr_t ) oHnd, IMAGE_BITMAP, 0, 0, LR_COPYRETURNORG );
+                  hRetResult = ( HBITMAP ) CopyImage( ( HBITMAP ) ( uintptr_t ) oHnd, IMAGE_BITMAP, 0, 0, 0 );
       }
       else if( iType == IMAGE_ICON )
       {

@@ -144,7 +144,6 @@ static FREEIMAGE_GETPIXELINDEX pGetPixelIndex = NULL;
 static FREEIMAGE_GETPIXELCOLOR pGetPixelColor = NULL;
 static FREEIMAGE_SETPIXELINDEX pSetPixelIndex = NULL;
 static FREEIMAGE_SETPIXELCOLOR pSetPixelColor = NULL;
-static void SET_FREEIMAGE_MARKER( BITMAPINFOHEADER * bmih, FIBITMAP * dib );
 
 
 fi_handle g_load_address;
@@ -508,216 +507,96 @@ HB_FUNC( HWG_FI_CONVERTTORAWBITS )
 /* 24/02/2005 - <maurilio.longo@libero.it>
   from internet, possibly code from win32 sdk
 */
-static HANDLE CreateDIB( DWORD dwWidth, DWORD dwHeight, WORD wBitCount )
-{
-   BITMAPINFOHEADER bi;         // bitmap header
-   LPBITMAPINFOHEADER lpbi;     // pointer to BITMAPINFOHEADER
-   DWORD dwLen;                 // size of memory block
-   HANDLE hDIB;
-   DWORD dwBytesPerLine;        // Number of bytes per scanline
-
-
-   // Make sure bits per pixel is valid
-   if( wBitCount <= 1 )
-      wBitCount = 1;
-   else if( wBitCount <= 4 )
-      wBitCount = 4;
-   else if( wBitCount <= 8 )
-      wBitCount = 8;
-   else if( wBitCount <= 24 )
-      wBitCount = 24;
-   else
-      wBitCount = 4;            // set default value to 4 if parameter is bogus
-
-   // initialize BITMAPINFOHEADER
-   bi.biSize = sizeof( BITMAPINFOHEADER );
-   bi.biWidth = dwWidth;        // fill in width from parameter
-   bi.biHeight = dwHeight;      // fill in height from parameter
-   bi.biPlanes = 1;             // must be 1
-   bi.biBitCount = wBitCount;   // from parameter
-   bi.biCompression = BI_RGB;
-   bi.biSizeImage = 0;          // 0's here mean "default"
-   bi.biXPelsPerMeter = 0;
-   bi.biYPelsPerMeter = 0;
-   bi.biClrUsed = 0;
-   bi.biClrImportant = 0;
-
-   // calculate size of memory block required to store the DIB.  This
-   // block should be big enough to hold the BITMAPINFOHEADER, the color
-   // table, and the bits
-   dwBytesPerLine = ( ( ( wBitCount * dwWidth ) + 31 ) / 32 * 4 );
-
-   /*  only 24 bit DIBs supported */
-   dwLen = bi.biSize + 0 /* PaletteSize((LPSTR)&bi) */  +
-         ( dwBytesPerLine * dwHeight );
-
-   /* 24/02/2005 - <maurilio.longo@libero.it>
-      needed to copy bits afterward */
-   bi.biSizeImage = dwBytesPerLine * dwHeight;
-
-   // alloc memory block to store our bitmap
-   hDIB = GlobalAlloc( GHND, dwLen );
-
-   // major bummer if we couldn't get memory block
-   if( !hDIB )
-      return NULL;
-
-   // lock memory and get pointer to it
-   lpbi = ( LPBITMAPINFOHEADER ) GlobalLock( hDIB );
-
-   // use our bitmap info structure to fill in first part of
-   // our DIB with the BITMAPINFOHEADER
-   *lpbi = bi;
-
-   // Since we don't know what the colortable and bits should contain,
-   // just leave these blank.  Unlock the DIB and return the HDIB.
-   GlobalUnlock( hDIB );
-
-   //return handle to the DIB
-   return hDIB;
-}
-
 #define FI_RGBA_RED_MASK    0x00FF0000
-#define FI_RGBA_GREEN_MASK    0x0000FF00
+#define FI_RGBA_GREEN_MASK  0x0000FF00
 #define FI_RGBA_BLUE_MASK   0x000000FF
 
-/* 24/02/2005 - <maurilio.longo@libero.it>
-    Converts a FIBITMAP into a DIB, works OK only for 24bpp images, though
-*/
-HB_FUNC( HWG_FI_FI2DIB )
+static HGLOBAL s_fiToDib( FIBITMAP * pImage )
 {
-   FIBITMAP *dib = ( FIBITMAP * ) hb_parptr( 1 );
-   HANDLE hdib;
+   SIZE_T nColors, nPalette, nPitch, nHeight, nBits;
+   const SIZE_T nMaxSize = ( SIZE_T ) -1;
+   const BITMAPINFOHEADER * pHeader;
+   const RGBQUAD * pPalette;
+   const BYTE * pBits;
+   HGLOBAL hDib;
+   BITMAPINFOHEADER * pDib;
+   BYTE * pData;
+   unsigned nType;
 
-   pGetwidth =
-         ( FREEIMAGE_GETWIDTH ) s_getFunction( ( FARPROC ) ( void * ) pGetwidth,
-         "_FreeImage_GetWidth@4" );
-   pGetheight =
-         ( FREEIMAGE_GETHEIGHT ) s_getFunction( ( FARPROC ) ( void * ) pGetheight,
-         "_FreeImage_GetHeight@4" );
-   pGetBPP =
-         ( FREEIMAGE_GETBPP ) s_getFunction( ( FARPROC ) ( void * ) pGetBPP,
-         "_FreeImage_GetBPP@4" );
-   pGetPitch =
-         ( FREEIMAGE_GETPITCH ) s_getFunction( ( FARPROC ) ( void * ) pGetBPP,
-         "_FreeImage_GetPitch@4" );
-   pGetbits =
-         ( FREEIMAGE_GETBITS ) s_getFunction( ( FARPROC ) ( void * ) pGetbits,
-         "_FreeImage_GetBits@4" );
+   if( !pImage )
+      return NULL;
 
-   hdib = CreateDIB( ( WORD ) pGetwidth( dib ), ( WORD ) pGetheight( dib ),
-         ( WORD ) pGetBPP( dib ) );
+   pGetColorsUsed = ( FREEIMAGE_GETCOLORSUSED ) s_getFunction(
+         ( FARPROC ) ( void * ) pGetColorsUsed, "_FreeImage_GetColorsUsed@4" );
+   pGetPitch = ( FREEIMAGE_GETPITCH ) s_getFunction(
+         ( FARPROC ) ( void * ) pGetPitch, "_FreeImage_GetPitch@4" );
+   pGetheight = ( FREEIMAGE_GETHEIGHT ) s_getFunction(
+         ( FARPROC ) ( void * ) pGetheight, "_FreeImage_GetHeight@4" );
+   pGetinfoHead = ( FREEIMAGE_GETINFOHEADER ) s_getFunction(
+         ( FARPROC ) ( void * ) pGetinfoHead, "_FreeImage_GetInfoHeader@4" );
+   pGetPalette = ( FREEIMAGE_GETPALETTE ) s_getFunction(
+         ( FARPROC ) ( void * ) pGetPalette, "_FreeImage_GetPalette@4" );
+   pGetbits = ( FREEIMAGE_GETBITS ) s_getFunction(
+         ( FARPROC ) ( void * ) pGetbits, "_FreeImage_GetBits@4" );
+   pGetImageType = ( FREEIMAGE_GETIMAGETYPE ) s_getFunction(
+         ( FARPROC ) ( void * ) pGetImageType, "_FreeImage_GetImageType@4" );
 
-   if( hdib )
+   if( !pGetColorsUsed || !pGetPitch || !pGetheight || !pGetinfoHead ||
+       !pGetPalette || !pGetbits || !pGetImageType )
+      return NULL;
+
+   nColors = pGetColorsUsed( pImage );
+   nPitch = pGetPitch( pImage );
+   nHeight = pGetheight( pImage );
+   if( !nPitch || !nHeight || nColors > ( nMaxSize - sizeof( *pDib ) ) / sizeof( RGBQUAD ) )
+      return NULL;
+
+   nPalette = nColors * sizeof( RGBQUAD );
+   if( nHeight > ( nMaxSize - sizeof( *pDib ) - nPalette ) / nPitch )
+      return NULL;
+   nBits = nPitch * nHeight;
+   if( nBits > MAXDWORD )
+      return NULL;
+
+   pHeader = pGetinfoHead( pImage );
+   pPalette = nColors ? pGetPalette( pImage ) : NULL;
+   pBits = pGetbits( pImage );
+   if( !pHeader || ( nColors && !pPalette ) || !pBits )
+      return NULL;
+
+   hDib = GlobalAlloc( GHND, sizeof( *pDib ) + nPalette + nBits );
+   if( !hDib )
+      return NULL;
+   pDib = ( BITMAPINFOHEADER * ) GlobalLock( hDib );
+   if( !pDib )
    {
-      /* int scan_width = pGetPitch( dib ); unused */
-      LPBITMAPINFO lpbi = ( LPBITMAPINFO ) GlobalLock( hdib );
-      memcpy( ( LPBYTE ) ( ( BYTE * ) lpbi ) + lpbi->bmiHeader.biSize,
-            pGetbits( dib ), lpbi->bmiHeader.biSizeImage );
-      GlobalUnlock( hdib );
-      HB_RETHANDLE( hdib );
+      GlobalFree( hDib );
+      return NULL;
    }
-   else
-   {
-      hb_retnl( 0 );
-   }
+
+   *pDib = *pHeader;
+   pDib->biSize = sizeof( *pDib );
+   pDib->biSizeImage = ( DWORD ) nBits;
+   nType = pGetImageType( pImage );
+   if( nType != 1 /* FIT_BITMAP */ )
+      pDib->biCompression = 0xFF + nType;  /* FreeImage type marker */
+   pData = ( BYTE * ) ( pDib + 1 );
+   if( nPalette )
+      memcpy( pData, pPalette, nPalette );
+   memcpy( pData + nPalette, pBits, nBits );
+   GlobalUnlock( hDib );
+
+   return hDib;
 }
 
-/* 24/02/2005 - <maurilio.longo@libero.it>
-  This comes straight from freeimage fipWinImage::copyToHandle()
-*/
-static void SET_FREEIMAGE_MARKER( BITMAPINFOHEADER * bmih, FIBITMAP * dib )
+HB_FUNC( HWG_FI_FI2DIB )
 {
-
-   pGetImageType =
-          ( FREEIMAGE_GETIMAGETYPE ) s_getFunction( ( FARPROC ) ( void * ) pGetImageType,
-         "_FreeImage_GetImageType@4" );
-
-   // Windows constants goes from 0L to 5L
-   // Add 0xFF to avoid conflicts
-   bmih->biCompression = 0xFF + pGetImageType( dib );
+   HB_RETHANDLE( s_fiToDib( ( FIBITMAP * ) hb_parptr( 1 ) ) );
 }
 
 HB_FUNC( HWG_FI_FI2DIBEX )
 {
-   FIBITMAP *_dib = ( FIBITMAP * ) hb_parptr( 1 );
-   HANDLE hMem = NULL;
-
-   pGetColorsUsed =
-      ( FREEIMAGE_GETCOLORSUSED ) s_getFunction( ( FARPROC ) ( void * )
-      pGetColorsUsed, "_FreeImage_GetColorsUsed@4" );
-   pGetwidth =
-         ( FREEIMAGE_GETWIDTH ) s_getFunction( ( FARPROC ) ( void * ) pGetwidth,
-         "_FreeImage_GetWidth@4" );
-   pGetheight =
-         ( FREEIMAGE_GETHEIGHT ) s_getFunction( ( FARPROC ) ( void * ) pGetheight,
-         "_FreeImage_GetHeight@4" );
-   pGetBPP =
-         ( FREEIMAGE_GETBPP ) s_getFunction( ( FARPROC ) ( void * ) pGetBPP,
-         "_FreeImage_GetBPP@4" );
-   pGetPitch =
-         ( FREEIMAGE_GETPITCH ) s_getFunction( ( FARPROC ) ( void * ) pGetPitch,
-         "_FreeImage_GetPitch@4" );
-   pGetinfoHead =
-         ( FREEIMAGE_GETINFOHEADER ) s_getFunction( ( FARPROC ) ( void * ) pGetinfoHead,
-         "_FreeImage_GetInfoHeader@4" );
-   pGetinfo =
-         ( FREEIMAGE_GETINFO ) s_getFunction( ( FARPROC ) ( void * ) pGetinfo,
-         "_FreeImage_GetInfo@4" );
-   pGetbits =
-         ( FREEIMAGE_GETBITS ) s_getFunction( ( FARPROC ) ( void * ) pGetbits,
-         "_FreeImage_GetBits@4" );
-   pGetPalette =
-         ( FREEIMAGE_GETPALETTE ) s_getFunction( ( FARPROC ) ( void * ) pGetPalette,
-         "_FreeImage_GetPalette@4" );
-   pGetImageType =
-         ( FREEIMAGE_GETIMAGETYPE ) s_getFunction( ( FARPROC ) ( void * ) pGetImageType,
-         "_FreeImage_GetImageType@4" );
-
-   if( _dib )
-   {
-      // Get equivalent DIB size
-      long dib_size = sizeof( BITMAPINFOHEADER );
-      BYTE *dib;
-      BYTE *p_dib, *bits;
-      BITMAPINFOHEADER *bih;
-      RGBQUAD *pal;
-
-      dib_size += pGetColorsUsed( _dib ) * sizeof( RGBQUAD );
-      dib_size += pGetPitch( _dib ) * pGetheight( _dib );
-
-      // Allocate a DIB
-      hMem = GlobalAlloc( GHND, dib_size );
-      dib = ( BYTE * ) GlobalLock( hMem );
-
-      memset( dib, 0, dib_size );
-
-      p_dib = ( BYTE * ) dib;
-
-      // Copy the BITMAPINFOHEADER
-      bih = pGetinfoHead( _dib );
-      memcpy( p_dib, bih, sizeof( BITMAPINFOHEADER ) );
-
-      if( pGetImageType( _dib ) != 1 /*FIT_BITMAP */  )
-      {
-         // this hack is used to store the bitmap type in the biCompression member of the BITMAPINFOHEADER
-         SET_FREEIMAGE_MARKER( ( BITMAPINFOHEADER * ) p_dib, _dib );
-      }
-      p_dib += sizeof( BITMAPINFOHEADER );
-
-      // Copy the palette
-      pal = pGetPalette( _dib );
-      memcpy( p_dib, pal, pGetColorsUsed( _dib ) * sizeof( RGBQUAD ) );
-      p_dib += pGetColorsUsed( _dib ) * sizeof( RGBQUAD );
-
-      // Copy the bitmap
-      bits = pGetbits( _dib );
-      memcpy( p_dib, bits, pGetPitch( _dib ) * pGetheight( _dib ) );
-
-      GlobalUnlock( hMem );
-   }
-
-   HB_RETHANDLE( hMem );
+   HB_RETHANDLE( s_fiToDib( ( FIBITMAP * ) hb_parptr( 1 ) ) );
 }
 
 HB_FUNC( HWG_FI_DRAW )
@@ -866,7 +745,7 @@ HB_FUNC( HWG_FI_DIB2FI )
             ( FREEIMAGE_GETBPP ) s_getFunction( ( FARPROC ) ( void * ) pGetBPP,
             "_FreeImage_GetBPP@4" );
 
-      if( pConvertFromRawBits && lpbi )
+      if( pConvertFromRawBits && pGetBPP && pGetPalette && lpbi )
       {
          //int pitch = (((( lpbi->biWidth * lpbi->biBitCount) + 31) &~31) >> 3);
          int pitch =
@@ -881,14 +760,14 @@ HB_FUNC( HWG_FI_DIB2FI )
                FI_RGBA_GREEN_MASK, FI_RGBA_BLUE_MASK, hb_parl( 2 ) );
 
          /* I can't print it with FI_DRAW, though, and I don't know why */
-         if( pGetBPP( dib ) <= 8 )
+         if( dib && pGetBPP( dib ) <= 8 )
          {
             // Convert palette entries
             RGBQUAD *pal = pGetPalette( dib );
             RGBQUAD *dibpal =
                   ( RGBQUAD * ) ( ( ( LPBYTE ) lpbi ) + lpbi->biSize );
 
-            for( i = 0; i < BmiColorCount( lpbi ); i++ )
+            for( i = 0; pal && i < BmiColorCount( lpbi ); i++ )
             {
                pal[i].rgbRed = dibpal[i].rgbRed;
                pal[i].rgbGreen = dibpal[i].rgbGreen;
@@ -902,7 +781,7 @@ HB_FUNC( HWG_FI_DIB2FI )
          return;
 
       }
-      else
+      else if( lpbi )
       {
          GlobalUnlock( hdib );
       }

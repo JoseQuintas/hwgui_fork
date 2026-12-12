@@ -1125,7 +1125,30 @@ HB_FUNC( HWG_DELETEMENU )
       HMENU hMenu = ( hb_pcount() > 0 && !HB_ISNIL( 1 ) ) ? ( ( HMENU ) HB_PARHANDLE( 1 ) ) : GetMenu( aWindows[0] );
 
       if( hMenu )
-            DeleteMenu( hMenu, hb_parni( 2 ), MF_BYCOMMAND );
+      {
+            UINT nId = ( UINT ) hb_parni( 2 );
+            MENUITEMINFO mii;
+
+            memset( &mii, 0, sizeof( mii ) );
+            mii.cbSize = sizeof( mii );
+            mii.fMask = MIIM_FTYPE | MIIM_DATA | MIIM_SUBMENU;
+            if( GetMenuItemInfo( hMenu, nId, FALSE, &mii ) &&
+                RemoveMenu( hMenu, nId, MF_BYCOMMAND ) )
+            {
+                  if( mii.fType & MFT_OWNERDRAW )
+                  {
+                        HWG_MENU_ITEM_OD *p = s_MenuODFromData( mii.dwItemData );
+
+                        if( p && p->nId == nId )
+                              s_FreeMenuODSlot( p );
+                  }
+                  if( mii.hSubMenu )
+                  {
+                        s_ReleaseMenuOD( mii.hSubMenu );
+                        DestroyMenu( mii.hSubMenu );
+                  }
+            }
+      }
 }
 
 /*=============================================================================

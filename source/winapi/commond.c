@@ -489,26 +489,29 @@ HB_FUNC( HWG_PRINTSETUPDOS )
 HB_FUNC( HWG_PRINTSETUPEX )
 {
    PRINTDLG pd;
-   DEVMODE *pDevMode;
 
-   memset( ( void * ) &pd, 0, sizeof( PRINTDLG ) );
+   memset( &pd, 0, sizeof( pd ) );
 
-   pd.lStructSize = sizeof( PRINTDLG );
-   pd.Flags = PD_RETURNDC;
+   pd.lStructSize = sizeof( pd );
    pd.hwndOwner = GetActiveWindow();
    pd.nFromPage = 1;
    pd.nToPage = 1;
    pd.nCopies = 1;
 
-   if( PrintDlg( &pd ) )
+   if( PrintDlg( &pd ) && pd.hDevMode )
    {
-      pDevMode = ( LPDEVMODE ) GlobalLock( pd.hDevMode );
+      LPDEVMODE pDevMode = ( LPDEVMODE ) GlobalLock( pd.hDevMode );
       if( pDevMode )
       {
          HB_RETSTR( ( LPCTSTR ) pDevMode->dmDeviceName );
          GlobalUnlock( pd.hDevMode );
       }
    }
+
+   if( pd.hDevMode )
+      GlobalFree( pd.hDevMode );
+   if( pd.hDevNames )
+      GlobalFree( pd.hDevNames );
 }
 
 /*=============================================================================

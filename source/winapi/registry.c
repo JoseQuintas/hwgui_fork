@@ -67,7 +67,7 @@ HB_FUNC( HWG_REGCREATEKEY )
          {
             HB_RETHANDLE( NULL );
          }
-         hb_xfree( pSubKey );
+         hb_strfree( pSubKey );
       }
       else
       {
@@ -87,7 +87,7 @@ HB_FUNC( HWG_REGCREATEKEY )
       {
          HB_RETHANDLE( NULL );
       }
-      if( pSubKey ) hb_xfree( pSubKey );
+      if( pSubKey ) hb_strfree( pSubKey );
    #endif
 #else
    /* ANSI build - works on both Harbour and xHarbour */
@@ -147,7 +147,7 @@ HB_FUNC( HWG_REGOPENKEY )
          {
             HB_RETHANDLE( NULL );
          }
-         hb_xfree( pSubKey );
+         hb_strfree( pSubKey );
       }
       else
       {
@@ -167,7 +167,7 @@ HB_FUNC( HWG_REGOPENKEY )
       {
          HB_RETHANDLE( NULL );
       }
-      if( pSubKey ) hb_xfree( pSubKey );
+      if( pSubKey ) hb_strfree( pSubKey );
    #endif
 #else
    /* ANSI build */
@@ -218,7 +218,7 @@ HB_FUNC( HWG_REGSETSTRING )
                                        REG_SZ, lpData, cbData );
             hb_xfree( pWide );
          }
-         hb_xfree( pValueName );
+         hb_strfree( pValueName );
       }
    #else
       /* Harbour: use hb_parstr_u16() directly */
@@ -226,7 +226,7 @@ HB_FUNC( HWG_REGSETSTRING )
       LPCWSTR lpValueName = (LPCWSTR) hb_parstr_u16( 2, HB_CDP_ENDIAN_NATIVE, &pValueName, NULL );
       lResult = RegSetValueExW( (HKEY) HB_PARHANDLE(1), lpValueName, 0,
                                  REG_SZ, lpData, cbData );
-      if( pValueName ) hb_xfree( pValueName );
+      if( pValueName ) hb_strfree( pValueName );
    #endif
 #else
    /* ANSI build */
@@ -272,7 +272,7 @@ HB_FUNC( HWG_REGSETBINARY )
                                        REG_BINARY, lpData, cbData );
             hb_xfree( pWide );
          }
-         hb_xfree( pValueName );
+         hb_strfree( pValueName );
       }
    #else
       /* Harbour: use hb_parstr_u16() directly */
@@ -280,7 +280,7 @@ HB_FUNC( HWG_REGSETBINARY )
       LPCWSTR lpValueName = (LPCWSTR) hb_parstr_u16( 2, HB_CDP_ENDIAN_NATIVE, &pValueName, NULL );
       lResult = RegSetValueExW( (HKEY) HB_PARHANDLE(1), lpValueName, 0,
                                  REG_BINARY, lpData, cbData );
-      if( pValueName ) hb_xfree( pValueName );
+      if( pValueName ) hb_strfree( pValueName );
    #endif
 #else
    /* ANSI build */
@@ -342,7 +342,7 @@ HB_FUNC( HWG_REGGETVALUE )
       
       if( !pszValueName )
       {
-         if( pValueName ) hb_xfree( pValueName );
+         if( pValueName ) hb_strfree( pValueName );
          hb_ret();
          return;
       }
@@ -350,7 +350,7 @@ HB_FUNC( HWG_REGGETVALUE )
       int nWideLen = MultiByteToWideChar( CP_UTF8, 0, pszValueName, -1, NULL, 0 );
       if( nWideLen == 0 )
       {
-         if( pValueName ) hb_xfree( pValueName );
+         if( pValueName ) hb_strfree( pValueName );
          hb_ret();
          return;
       }
@@ -363,7 +363,7 @@ HB_FUNC( HWG_REGGETVALUE )
       if( lResult != ERROR_SUCCESS )
       {
          hb_xfree( pWideName );
-         if( pValueName ) hb_xfree( pValueName );
+         if( pValueName ) hb_strfree( pValueName );
          hb_ret();
          return;
       }
@@ -374,7 +374,7 @@ HB_FUNC( HWG_REGGETVALUE )
       if( lpData == NULL )
       {
          hb_xfree( pWideName );
-         if( pValueName ) hb_xfree( pValueName );
+         if( pValueName ) hb_strfree( pValueName );
          hb_ret();
          return;
       }
@@ -411,7 +411,7 @@ HB_FUNC( HWG_REGGETVALUE )
 
       hb_xfree( lpData );
       hb_xfree( pWideName );
-      if( pValueName ) hb_xfree( pValueName );
+      if( pValueName ) hb_strfree( pValueName );
 
    #else
       /* Harbour: use hb_parstr_u16() directly */
@@ -420,7 +420,7 @@ HB_FUNC( HWG_REGGETVALUE )
 
       if( !lpValueName )
       {
-         if( pValueName ) hb_xfree( pValueName );
+         if( pValueName ) hb_strfree( pValueName );
          hb_ret();
          return;
       }
@@ -430,7 +430,7 @@ HB_FUNC( HWG_REGGETVALUE )
 
       if( lResult != ERROR_SUCCESS )
       {
-         if( pValueName ) hb_xfree( pValueName );
+         if( pValueName ) hb_strfree( pValueName );
          hb_ret();
          return;
       }
@@ -441,7 +441,7 @@ HB_FUNC( HWG_REGGETVALUE )
 
       if( lpData == NULL )
       {
-         if( pValueName ) hb_xfree( pValueName );
+         if( pValueName ) hb_strfree( pValueName );
          hb_ret();
          return;
       }
@@ -477,7 +477,7 @@ HB_FUNC( HWG_REGGETVALUE )
       }
 
       hb_xfree( lpData );
-      if( pValueName ) hb_xfree( pValueName );
+      if( pValueName ) hb_strfree( pValueName );
    #endif
 
 #else

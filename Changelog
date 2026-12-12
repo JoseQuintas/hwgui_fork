@@ -15,6 +15,28 @@
  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 */
 
+2026-12-12 16:41 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
+  * source/winapi/registry.c
+    ! Release converted registry strings with hb_strfree(), including
+      empty names used to access a key's default value.
+  * source/winapi/freeimg.c
+    ! Check FreeImage exports, image sizes, and global memory allocation
+      and locking before converting a bitmap to a DIB.
+  * source/winapi/commond.c
+    ! Release the print dialog's global memory in HWG_PRINTSETUPEX()
+      and skip requesting a device context for a printer-name query.
+  * source/winapi/misc.c
+    ! Release clipboard memory on failure and bound text reads to the
+      size of the clipboard block.
+  * source/winapi/draw.c
+    ! Return an independent bitmap from HWG_OPENIMAGE().
+  * source/winapi/menu_c.c
+    ! Release owner-draw resources when menu items are removed.
+    ; Verified with a Win64 Unicode Zig build in a Windows VM.
+      The smoke test covered the default registry value, clipboard
+      text, bitmap ownership, null FreeImage input, and 2500 menu
+      insert/delete cycles.
+
 2026-12-11 18:43 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
   + contrib/qrcode/qrdecode/qrdcode_GTK4.hbp
   + contrib/hwreport/hwreport_GTK4.hbp

@@ -100,34 +100,41 @@ HB_FUNC( HWG_RELEASECAPTURE )
  *===========================================================================*/
 HB_FUNC( HWG_COPYSTRINGTOCLIPBOARD )
 {
-   if( OpenClipboard( GetActiveWindow(  ) ) )
+   if( OpenClipboard( GetActiveWindow() ) )
    {
-      HGLOBAL hglbCopy;
-      LPTSTR lptstrCopy;
       void *hStr;
       HB_SIZE nLen;
-      LPCTSTR lpStr;
+      LPCTSTR lpStr = HB_PARSTR( 1, &hStr, &nLen );
 
-      EmptyClipboard(  );
-
-      /* FIXED: HB_PARSTRDEF -> HB_PARSTR for Unicode support */
-      lpStr = HB_PARSTR( 1, &hStr, &nLen );
-      hglbCopy = GlobalAlloc( GMEM_DDESHARE, ( nLen + 1 ) * sizeof( TCHAR ) );
-      if( hglbCopy != NULL )
+      if( lpStr && nLen < ( ( SIZE_T ) -1 ) / sizeof( TCHAR ) )
       {
-         lptstrCopy = ( LPTSTR ) GlobalLock( hglbCopy );
-         memcpy( lptstrCopy, lpStr, nLen * sizeof( TCHAR ) );
-         lptstrCopy[nLen] = 0;
-         GlobalUnlock( hglbCopy );
-         hb_strfree( hStr );
+         HGLOBAL hCopy = GlobalAlloc( GMEM_MOVEABLE, ( nLen + 1 ) * sizeof( TCHAR ) );
 
+         if( hCopy )
+         {
+            LPTSTR pCopy = ( LPTSTR ) GlobalLock( hCopy );
+
+            if( pCopy )
+            {
+               memcpy( pCopy, lpStr, nLen * sizeof( TCHAR ) );
+               pCopy[nLen] = 0;
+               GlobalUnlock( hCopy );
+
+               if( EmptyClipboard() &&
 #ifdef UNICODE
-         SetClipboardData( CF_UNICODETEXT, hglbCopy );
+                   SetClipboardData( CF_UNICODETEXT, hCopy )
 #else
-         SetClipboardData( CF_TEXT, hglbCopy );
+                   SetClipboardData( CF_TEXT, hCopy )
 #endif
+                 )
+                  hCopy = NULL;  /* the clipboard owns the block */
+            }
+            if( hCopy )
+               GlobalFree( hCopy );
+         }
       }
-      CloseClipboard(  );
+      hb_strfree( hStr );
+      CloseClipboard();
    }
 }
 
@@ -139,6 +146,7 @@ HB_FUNC( HWG_GETCLIPBOARDTEXT )
 {
    HWND hWnd = ( HWND ) hb_parptr( 1 );
    LPTSTR lpText = NULL;
+   HB_SIZE nLen = 0;
 
    if( OpenClipboard( hWnd ) )
    {
@@ -149,24 +157,31 @@ HB_FUNC( HWG_GETCLIPBOARDTEXT )
 #endif
       if( hglb )
       {
-         LPVOID lpMem = GlobalLock( hglb );
+         LPCTSTR lpMem = ( LPCTSTR ) GlobalLock( hglb );
          if( lpMem )
          {
-            HB_SIZE nSize = ( HB_SIZE ) GlobalSize( hglb );
-            if( nSize )
+            HB_SIZE nChars = GlobalSize( hglb ) / sizeof( TCHAR );
+
+            while( nLen < nChars && lpMem[nLen] )
+               ++nLen;
+            if( nLen )
             {
-               lpText = ( LPTSTR ) hb_xgrab( nSize + 1 );
-               memcpy( lpText, lpMem, nSize );
-               ((char*)lpText)[nSize] = 0;
+               lpText = ( LPTSTR ) hb_xgrab( nLen * sizeof( TCHAR ) );
+               memcpy( lpText, lpMem, nLen * sizeof( TCHAR ) );
             }
-            ( void ) GlobalUnlock( hglb );
+            GlobalUnlock( hglb );
          }
       }
-      CloseClipboard(  );
+      CloseClipboard();
    }
-   HB_RETSTR( lpText );
+
    if( lpText )
+   {
+      HB_RETSTRLEN( lpText, nLen );
       hb_xfree( lpText );
+   }
+   else
+      hb_retc( NULL );
 }
 
 /*=============================================================================
