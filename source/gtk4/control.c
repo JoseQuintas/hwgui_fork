@@ -72,6 +72,7 @@
 #define SS_OWNERDRAW       13
 
 #define WM_PAINT           15
+#define WM_KEYDOWN        256
 #define WM_HSCROLL        276
 #define WM_VSCROLL        277
 #define WS_HSCROLL   0x00100000L
@@ -486,14 +487,16 @@ static gboolean hwg_button_key_press_ctrl( GtkEventControllerKey *controller,
     GtkWidget *widget = gtk_event_controller_get_widget( GTK_EVENT_CONTROLLER( controller ) );
 
     HB_SYMBOL_UNUSED( keycode );
-    HB_SYMBOL_UNUSED( state );
     HB_SYMBOL_UNUSED( user_data );
 
-    if( keyval == GDK_KEY_Tab || keyval == GDK_KEY_KP_Tab )
+    if( keyval == GDK_KEY_Tab       || keyval == GDK_KEY_KP_Tab ||
+        keyval == GDK_KEY_ISO_Left_Tab ||
+        keyval == GDK_KEY_Return    || keyval == GDK_KEY_KP_Enter )
     {
-        GtkRoot *root = gtk_widget_get_root( widget );
-        if( root )
-            return gtk_widget_child_focus( GTK_WIDGET( root ), GTK_DIR_TAB_FORWARD );
+        HB_LONG modifiers = ( state & GDK_SHIFT_MASK ) ? 1 : 0;
+        if( keyval == GDK_KEY_KP_Tab )
+            keyval = GDK_KEY_Tab;
+        return hwg_dispatch_onevent( widget, WM_KEYDOWN, keyval, modifiers ) != 0;
     }
     return FALSE;
 }

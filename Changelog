@@ -15,6 +15,12 @@
  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 */
 
+2026-12-13 02:33 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
+  * source/gtk4/control.c
+  * source/gtk4/hcheck.prg
+    ! Move focus in dialog GET order when pressing Enter, Tab, or
+      Shift+Tab on GET CHECKBOX controls, including inside tab pages.
+
 2026-12-13 00:30 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
   * source/gtk4/hbrowse.prg
     ! Use the default cursor over browse rows and the horizontal resize

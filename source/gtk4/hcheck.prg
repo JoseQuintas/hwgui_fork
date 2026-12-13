@@ -123,11 +123,20 @@ METHOD Init() CLASS HCheckButton
 
 METHOD onEvent( msg, wParam, lParam ) CLASS HCheckButton
 
-   * Parameters not used
-   HB_SYMBOL_UNUSED(wParam)
-   HB_SYMBOL_UNUSED(lParam)
+   LOCAL nDirection
 
-   IF msg == WM_LBUTTONUP
+   IF msg == WM_KEYDOWN .AND. ::bSetGet != Nil
+      IF wParam == GDK_Return .OR. wParam == GDK_KP_Enter
+         IF hwg_GetSkip( ::oParent, ::handle, 1, .T. )
+            RETURN 1
+         ENDIF
+      ELSEIF wParam == GDK_Tab .OR. wParam == GDK_ISO_Left_Tab
+         nDirection := iif( wParam == GDK_ISO_Left_Tab .OR. hwg_Checkbit( lParam, 1 ), -1, 1 )
+         IF hwg_GetSkip( ::oParent, ::handle, nDirection )
+            RETURN 1
+         ENDIF
+      ENDIF
+   ELSEIF msg == WM_LBUTTONUP
       __Valid( Self )
    ELSEIF msg == BN_SETFOCUS
       __When( Self )
