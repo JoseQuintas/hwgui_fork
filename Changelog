@@ -15,6 +15,12 @@
  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 */
 
+2026-12-13 15:56 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
+  * source/gtk4/hradio.prg
+    ! Keep the GET binding when a radio group starts with a NIL value,
+      so Refresh selects the option stored in the bound variable.
+      Ignore GTK4 toggled events from the option being cleared.
+
 2026-12-13 10:53 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
   * source/gtk4/message.c
     ! Put Yes to the left of No in hwg_MsgYesNo(), with initial focus
