@@ -15,6 +15,12 @@
  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 */
 
+2026-12-13 10:53 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
+  * source/gtk4/message.c
+    ! Put Yes to the left of No in hwg_MsgYesNo(), with initial focus
+      on Yes. Keep native GTK4 button styling and Alt mnemonics.
+      Let S confirm and N decline without a modifier.
+
 2026-12-13 02:52 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
   * source/gtk4/hownbtn.prg
     ! Paint default non-flat OwnerButton backgrounds and borders with

@@ -229,15 +229,23 @@ static gboolean cb_yes_no_key_pressed( GtkEventControllerKey *controller,
                                         guint keyval, guint keycode,
                                         GdkModifierType state, gpointer user_data )
 {
+    GtkButton *button = GTK_BUTTON( user_data );
+    int response = GPOINTER_TO_INT(
+        g_object_get_data( G_OBJECT( button ), "hwg_response" ) );
+    guint shortcut = response == GTK_RESPONSE_YES ? GDK_KEY_s : GDK_KEY_n;
+
     HB_SYMBOL_UNUSED( controller );
     HB_SYMBOL_UNUSED( keycode );
 
-    if( gdk_keyval_to_lower( keyval ) != GDK_KEY_s ||
-        ( state & ( GDK_CONTROL_MASK | GDK_ALT_MASK | GDK_SUPER_MASK |
-                    GDK_HYPER_MASK | GDK_META_MASK ) ) )
+    keyval = gdk_keyval_to_lower( keyval );
+    if( state & ( GDK_CONTROL_MASK | GDK_ALT_MASK | GDK_SUPER_MASK |
+                 GDK_HYPER_MASK | GDK_META_MASK ) )
         return FALSE;
 
-    g_signal_emit_by_name( user_data, "clicked" );
+    if( keyval != shortcut )
+        return FALSE;
+
+    g_signal_emit_by_name( button, "clicked" );
     return TRUE;
 }
 
@@ -301,12 +309,14 @@ static int hwg_message_box( const char *cMsg, const char *cTitle,
     GtkWidget      *dialog;
     GtkWidget      *outer;
     GtkWidget      *content;
-    GtkWidget      *sep;
     GtkWidget      *image;
     GtkWidget      *label;
     GtkWidget      *btnbox;
     GtkWidget      *first_btn;
     GtkWindow      *parent;
+    gboolean        yes_no = n_buttons == 2 &&
+                             buttons[0].response == GTK_RESPONSE_YES &&
+                             buttons[1].response == GTK_RESPONSE_NO;
     GtkWidget      *prev_focus;
     HWG_FOCUS_RESTORE *restore = NULL;
     gulong          close_handler;
@@ -363,7 +373,7 @@ static int hwg_message_box( const char *cMsg, const char *cTitle,
     gtk_window_set_modal( GTK_WINDOW( dialog ), TRUE );
     gtk_window_set_resizable( GTK_WINDOW( dialog ), FALSE );
     gtk_window_set_icon_name( GTK_WINDOW( dialog ), icon_name );
-    gtk_window_set_default_size( GTK_WINDOW( dialog ), 420, -1 );
+    gtk_window_set_default_size( GTK_WINDOW( dialog ), yes_no ? 220 : 420, -1 );
 
     if( parent )
         gtk_window_set_transient_for( GTK_WINDOW( dialog ), parent );
@@ -379,7 +389,7 @@ static int hwg_message_box( const char *cMsg, const char *cTitle,
     gtk_widget_set_margin_bottom( content, 12 );
 
     image = gtk_image_new_from_icon_name( icon_name );
-    gtk_image_set_pixel_size( GTK_IMAGE( image ), 48 );
+    gtk_image_set_pixel_size( GTK_IMAGE( image ), yes_no ? 32 : 48 );
     gtk_widget_set_valign( image, GTK_ALIGN_START );
     gtk_box_append( GTK_BOX( content ), image );
 
@@ -406,11 +416,11 @@ static int hwg_message_box( const char *cMsg, const char *cTitle,
     gtk_box_append( GTK_BOX( outer ), content );
 
     /* ---- separator ----------------------------------------------- */
-    sep = gtk_separator_new( GTK_ORIENTATION_HORIZONTAL );
-    gtk_box_append( GTK_BOX( outer ), sep );
+    if( ! yes_no )
+        gtk_box_append( GTK_BOX( outer ), gtk_separator_new( GTK_ORIENTATION_HORIZONTAL ) );
 
     /* ---- buttons ------------------------------------------------- */
-    btnbox = gtk_box_new( GTK_ORIENTATION_HORIZONTAL, 6 );
+    btnbox = gtk_box_new( GTK_ORIENTATION_HORIZONTAL, yes_no ? 10 : 6 );
     gtk_widget_set_halign( btnbox, GTK_ALIGN_END );
     gtk_widget_set_margin_start(  btnbox, 16 );
     gtk_widget_set_margin_end(    btnbox, 16 );
@@ -429,7 +439,19 @@ static int hwg_message_box( const char *cMsg, const char *cTitle,
          * the mnemonic underline.  If the application provided a plain
          * label without '_', it is shown as-is.
          */
-        GtkWidget *btn = gtk_button_new_with_mnemonic( buttons[i].label );
+        GtkWidget *btn;
+        if( yes_no )
+        {
+            gchar *text = hwg_convert_to_utf8( buttons[i].label );
+            gchar *mnemonic = NULL;
+            if( text && g_unichar_isalpha( g_utf8_get_char( text ) ) && ! strchr( text, '_' ) )
+                mnemonic = g_strconcat( "_", text, NULL );
+            btn = gtk_button_new_with_mnemonic( mnemonic ? mnemonic : text );
+            g_free( mnemonic );
+            g_free( text );
+        }
+        else
+            btn = gtk_button_new_with_mnemonic( buttons[i].label );
 
         g_object_set_data( G_OBJECT( btn ), "hwg_response",
                            GINT_TO_POINTER( buttons[i].response ) );
@@ -437,8 +459,8 @@ static int hwg_message_box( const char *cMsg, const char *cTitle,
                           G_CALLBACK( cb_button_clicked ), &ctx );
         gtk_box_append( GTK_BOX( btnbox ), btn );
 
-        /* Match the Windows Sim shortcut in the two-button confirmation. */
-        if( n_buttons == 2 && buttons[i].response == GTK_RESPONSE_YES )
+        /* Also accept the confirmation keys without Alt. GTK handles the Alt mnemonics. */
+        if( yes_no )
         {
             GtkEventController *keys = gtk_event_controller_key_new();
 
@@ -575,10 +597,10 @@ HB_FUNC( HWG_MSGYESNO )
     HWG_BUTTON_DEF btns[2];
     int resp;
 
-    btns[0].label    = hwg_label( s_btn_no, "_No" );
-    btns[0].response = GTK_RESPONSE_NO;
-    btns[1].label    = hwg_label( s_btn_yes, "_Yes" );
-    btns[1].response = GTK_RESPONSE_YES;
+    btns[0].label    = hwg_label( s_btn_yes, "_Yes" );
+    btns[0].response = GTK_RESPONSE_YES;
+    btns[1].label    = hwg_label( s_btn_no, "_No" );
+    btns[1].response = GTK_RESPONSE_NO;
 
     resp = hwg_message_box( hb_parc( 1 ), cTitle,
                             GTK_MESSAGE_QUESTION, btns, 2 );
