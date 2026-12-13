@@ -225,6 +225,22 @@ static gboolean cb_dialog_close( GtkWindow *window, gpointer user_data )
     return TRUE;
 }
 
+static gboolean cb_yes_no_key_pressed( GtkEventControllerKey *controller,
+                                        guint keyval, guint keycode,
+                                        GdkModifierType state, gpointer user_data )
+{
+    HB_SYMBOL_UNUSED( controller );
+    HB_SYMBOL_UNUSED( keycode );
+
+    if( gdk_keyval_to_lower( keyval ) != GDK_KEY_s ||
+        ( state & ( GDK_CONTROL_MASK | GDK_ALT_MASK | GDK_SUPER_MASK |
+                    GDK_HYPER_MASK | GDK_META_MASK ) ) )
+        return FALSE;
+
+    g_signal_emit_by_name( user_data, "clicked" );
+    return TRUE;
+}
+
 static void cb_button_clicked( GtkButton *btn, gpointer user_data )
 {
     HWG_DIALOG_CTX *ctx = user_data;
@@ -420,6 +436,17 @@ static int hwg_message_box( const char *cMsg, const char *cTitle,
         g_signal_connect( btn, "clicked",
                           G_CALLBACK( cb_button_clicked ), &ctx );
         gtk_box_append( GTK_BOX( btnbox ), btn );
+
+        /* Match the Windows Sim shortcut in the two-button confirmation. */
+        if( n_buttons == 2 && buttons[i].response == GTK_RESPONSE_YES )
+        {
+            GtkEventController *keys = gtk_event_controller_key_new();
+
+            gtk_event_controller_set_propagation_phase( keys, GTK_PHASE_CAPTURE );
+            g_signal_connect_object( keys, "key-pressed",
+                                     G_CALLBACK( cb_yes_no_key_pressed ), btn, 0 );
+            gtk_widget_add_controller( dialog, keys );
+        }
     }
 
     gtk_box_append( GTK_BOX( outer ), btnbox );
