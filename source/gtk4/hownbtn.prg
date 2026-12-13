@@ -217,6 +217,7 @@ METHOD Paint() CLASS HOwnButton
    LOCAL hDC := hwg_Getdc( ::handle )
    LOCAL aCoors, aMetr, x1, y1, x2, y2, n
    LOCAL nBitmapWidth, nBitmapHeight, lFlatHighlight, oFocusPen
+   LOCAL aTheme, nBorder, nSurface
 
    aCoors := hwg_Getclientrect( ::handle )
 
@@ -227,11 +228,19 @@ METHOD Paint() CLASS HOwnButton
       ::aStyle[n]:Draw( hDC, 0, 0, aCoors[3], aCoors[4] )
 
    ELSEIF !::lFlat
-      IF ::state == OBTN_NORMAL
-         hwg_Drawbutton( hDC, aCoors[1], aCoors[2], aCoors[3], aCoors[4], 5 )
-      ELSEIF ::state == OBTN_PRESSED
-         hwg_Drawbutton( hDC, aCoors[1], aCoors[2], aCoors[3], aCoors[4], 6 )
+      aTheme := hwg_GetThemeColors( ::handle )
+      nBorder := aTheme[8]
+      nSurface := aTheme[1]
+      IF ::lEnabled
+         IF ::state == OBTN_MOUSOVER .OR. ::state == OBTN_PRESSED
+            nSurface := aTheme[3]
+         ENDIF
+         IF ::state == OBTN_PRESSED .OR. hwg_Isptreq( ::handle, hwg_Getfocus() )
+            nBorder := aTheme[4]
+         ENDIF
       ENDIF
+      hwg_FillrectAlpha( hDC, aCoors[1], aCoors[2], aCoors[3] - 1, aCoors[4] - 1, nBorder, 1 )
+      hwg_FillrectAlpha( hDC, aCoors[1] + 1, aCoors[2] + 1, aCoors[3] - 2, aCoors[4] - 2, nSurface, 1 )
    ENDIF
 
    IF !Empty( ::brush )

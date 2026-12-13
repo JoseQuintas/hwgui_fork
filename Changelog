@@ -15,6 +15,11 @@
  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 */
 
+2026-12-13 02:52 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
+  * source/gtk4/hownbtn.prg
+    ! Paint default non-flat OwnerButton backgrounds and borders with
+      theme colors, keeping text and icons visible without focus.
+
 2026-12-13 02:33 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
   * source/gtk4/control.c
   * source/gtk4/hcheck.prg
