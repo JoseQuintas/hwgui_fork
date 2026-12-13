@@ -15,6 +15,11 @@
  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 */
 
+2026-12-13 00:30 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
+  * source/gtk4/hbrowse.prg
+    ! Use the default cursor over browse rows and the horizontal resize
+      cursor at resizable header dividers and during column resizing.
+
 2026-12-13 00:20 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
   * source/gtk4/message.c
     ! Let S confirm hwg_MsgYesNo() without moving focus to Yes.

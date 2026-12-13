@@ -59,9 +59,8 @@ REQUEST DBGOTOP, DBGOTO, DBGOBOTTOM, DBSKIP, RECCOUNT, RECNO, EOF, BOF
 #define SB_BOTH             3
 #endif
 
-   STATIC crossCursor := Nil
-   STATIC arrowCursor := Nil
-   STATIC vCursor     := Nil
+   STATIC colSizeCursor := Nil
+   STATIC arrowCursor   := Nil
    STATIC xDrag
    STATIC lInVldBrw   := .F.
 
@@ -630,10 +629,9 @@ METHOD InitBrw( nType )  CLASS HBrowse
       ::aArray   := Nil
       ::freeze := ::height := 0
 
-      IF Empty( crossCursor )
-         crossCursor := hwg_Loadcursor( GDK_CROSS )
-         arrowCursor := hwg_Loadcursor( GDK_LEFT_PTR )
-         vCursor := hwg_Loadcursor( GDK_SB_V_DOUBLE_ARROW )
+      IF Empty( colSizeCursor )
+         colSizeCursor := hwg_Loadcursor( "ew-resize" )
+         arrowCursor   := hwg_Loadcursor( "default" )
       ENDIF
    ENDIF
    ::rowPos := ::rowPosOld := ::nCurrent := ::colpos := 1
@@ -1840,7 +1838,6 @@ METHOD ButtonDown( lParam ) CLASS HBrowse
 
    ELSEIF nLine == 0 .AND. ::nCursor == 1
       ::nCursor := 2
-      Hwg_SetCursor( vCursor, ::area )
       xDrag := hwg_Loword( lParam )
 
    ELSEIF ::lDispHead .AND. ;
@@ -1916,10 +1913,10 @@ METHOD ButtonUp( lParam ) CLASS HBrowse
       ENDDO
       IF xPos > x1
          ::aColumns[i]:width := xPos - x1
-         Hwg_SetCursor( arrowCursor, ::area )
-         ::nCursor := 0
          hwg_Invalidaterect( hBrw, 0 )
       ENDIF
+      Hwg_SetCursor( arrowCursor, ::area )
+      ::nCursor := 0
    ELSEIF ::aSelected != Nil
       IF ::nCtrlPress == GDK_Control_L
          IF ( i := Ascan( ::aSelected, Eval( ::bRecno,Self ) ) ) > 0
@@ -1958,49 +1955,35 @@ METHOD ButtonDbl( lParam ) CLASS HBrowse
 METHOD MouseMove( wParam, lParam ) CLASS HBrowse
 
    LOCAL xPos := hwg_Loword( lParam ), yPos := hwg_Hiword( lParam )
-   LOCAL x := ::x1, i, res := .F. , nLen
+   LOCAL x := ::x1, i, nLen
+   LOCAL nCursor := 0
+
+   HB_SYMBOL_UNUSED( wParam )
 
    IF !::active .OR. Empty( ::aColumns ) .OR. ::x1 == Nil .OR. ::oGet != Nil
       RETURN Nil
    ENDIF
 
-   IF ::lDispSep .AND. yPos <= ::height + 1
-      IF wParam == 1 .AND. ::nCursor == 2
-         Hwg_SetCursor( vCursor, ::area )
-         res := .T.
-      ELSE
-         nLen := Len( ::aColumns ) - iif( ::lAdjRight, 1, 0 )
-         i := iif( ::freeze > 0, 1, ::nLeftCol )
-         DO WHILE x < ::x2 - 2 .AND. i <= nLen
-            x += ::aColumns[i]:width
-            IF Abs( x - xPos ) < 8
-               IF ::aColumns[i]:lResizable
-                  IF ::nCursor != 2
-                     ::nCursor := 1
-                  ENDIF
-                  Hwg_SetCursor( Iif( ::nCursor == 1,crossCursor,vCursor ), ::area )
-                  res := .T.
-               ENDIF
-               EXIT
+   IF ::nCursor == 2
+      nCursor := 2
+   ELSEIF ::lDispHead .AND. ::lDispSep .AND. yPos < ::y1
+      nLen := Len( ::aColumns ) - iif( ::lAdjRight, 1, 0 )
+      i := iif( ::freeze > 0, 1, ::nLeftCol )
+      DO WHILE x < ::x2 - 2 .AND. i <= nLen
+         x += ::aColumns[i]:width
+         IF Abs( x - xPos ) < 8
+            IF ::aColumns[i]:lResizable
+               nCursor := 1
             ENDIF
-            i := iif( i == ::freeze, ::nLeftCol, i + 1 )
-         ENDDO
-      ENDIF
-      IF !res .AND. ::nCursor != 0
-         Hwg_SetCursor( arrowCursor, ::area )
-         ::nCursor := 0
-      ENDIF
-   ELSE
-      /* Mouse is outside the header zone (over the data rows, below
-       * the browse, or during a window drag when the WM owns the
-       * pointer).  Reset any resize cursor that was set on a previous
-       * motion event, otherwise the cross / vCursor stays visible
-       * until the next time the pointer happens to pass over a
-       * column boundary. */
-      IF ::nCursor != 0
-         Hwg_SetCursor( arrowCursor, ::area )
-         ::nCursor := 0
-      ENDIF
+            EXIT
+         ENDIF
+         i := iif( i == ::freeze, ::nLeftCol, i + 1 )
+      ENDDO
+   ENDIF
+
+   IF nCursor != ::nCursor
+      Hwg_SetCursor( iif( nCursor == 0, arrowCursor, colSizeCursor ), ::area )
+      ::nCursor := nCursor
    ENDIF
 
    ::Repaint()
