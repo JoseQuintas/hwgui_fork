@@ -528,8 +528,9 @@ METHOD AddFile( name, hDC, lTransparent, nWidth, nHeight ) CLASS HBitmap
       DirChange( cCurDir )
    ENDIF
 
-   IF Lower( Right( name, 4 ) ) == ".bmp" .AND. Empty( lTransparent )
-      /* Keep the previous fast path for plain BMPs without transparency */
+   IF Lower( Right( name, 4 ) ) == ".bmp" .AND. Empty( lTransparent ) ;
+         .AND. ( nWidth <= 0 .OR. nHeight <= 0 )
+      /* Keep the fast path for plain BMPs without a requested size */
       ::handle := hwg_Openbitmap( name, hDC )
    ELSE
       /* Load the original (PNG/JPG/GIF/ICO/BMP-with-transparency).

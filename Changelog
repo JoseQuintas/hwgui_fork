@@ -15,6 +15,11 @@
  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 */
 
+2026-12-12 21:58 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
+  * source/winapi/drawwidg.prg
+    ! Honor the requested width and height when HBitmap():AddFile()
+      loads a BMP without transparency on Windows.
+
 2026-12-12 16:41 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
   * source/winapi/registry.c
     ! Release converted registry strings with hb_strfree(), including
