@@ -15,6 +15,11 @@
  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 */
 
+2026-12-13 16:03 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
+  * source/winapi/hradio.prg
+    ! Keep the GET binding when a WinAPI radio group starts with NIL,
+      so Refresh selects the option stored in the bound variable.
+
 2026-12-13 15:56 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
   * source/gtk4/hradio.prg
     ! Keep the GET binding when a radio group starts with a NIL value,

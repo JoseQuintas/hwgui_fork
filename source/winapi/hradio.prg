@@ -34,11 +34,9 @@ METHOD New( vari, bSetGet ) CLASS HRadioGroup
    ::oGroupCurrent := Self
    ::aButtons := {}
 
-   IF vari != Nil
-      IF ValType( vari ) == "N"
-         ::nValue := vari
-      ENDIF
-      ::bSetGet := bSetGet
+   ::bSetGet := bSetGet
+   IF HB_ISNUMERIC( vari )
+      ::nValue := vari
    ENDIF
 
    RETURN Self
@@ -52,11 +50,9 @@ METHOD NewRg( oWndParent, nId, nStyle, vari, bSetGet, nLeft, nTop, nWidth, nHeig
    ::oHGroup := HGroup():New( oWndParent, nId, nStyle, nLeft, nTop, nWidth, nHeight, cCaption, ;
          oFont, bInit, bSize, , tcolor, bColor )
 
-   IF vari != NIL
-      IF Valtype( vari ) == "N"
-         ::nValue := vari
-      ENDIF
-      ::bSetGet := bSetGet
+   ::bSetGet := bSetGet
+   IF HB_ISNUMERIC( vari )
+      ::nValue := vari
    ENDIF
 
    RETURN Self
