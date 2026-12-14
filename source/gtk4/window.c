@@ -248,6 +248,128 @@ static gint hwg_get_field_maxlen( GtkWidget *w );
 static GtkWidget *hwg_next_focusable( GtkWidget *current );
 static gboolean hwg_is_toplevel( GtkWidget *w );
 static void hwg_clear_objects_recursive( GtkWidget *widget );
+static gboolean hwg_is_dead( GObject *o );
+static void cb_main_window_realize( GtkWidget *widget, gpointer user_data );
+static void cb_main_surface_state( GObject *surface, GParamSpec *pspec, gpointer user_data );
+static void cb_main_widget_mapped( GObject *widget, GParamSpec *pspec, gpointer user_data );
+static gboolean s_main_minimized = FALSE;
+static gboolean s_main_mapped = FALSE;
+
+static gboolean hwg_window_owned_by( GtkWindow *window, GtkWindow *owner )
+{
+    GtkWindow *parent = gtk_window_get_transient_for( window );
+    while( parent )
+    {
+        if( parent == owner )
+            return TRUE;
+        parent = gtk_window_get_transient_for( parent );
+    }
+    return FALSE;
+}
+
+static void hwg_set_owned_windows_minimized( GtkWindow *main_window, gboolean minimized )
+{
+    GList *tops, *item;
+
+    tops = gtk_window_list_toplevels();
+    for( item = tops; item; item = item->next )
+    {
+        GtkWindow *window = GTK_WINDOW( item->data );
+
+        if( window == main_window || !GTK_IS_WINDOW( window ) ||
+            hwg_is_dead( G_OBJECT( window ) ) ||
+            !hwg_window_owned_by( window, main_window ) )
+            continue;
+
+        if( minimized )
+        {
+            /* Only minimize what is visible, and remember that WE did it */
+            if( gtk_widget_get_mapped( GTK_WIDGET( window ) ) )
+            {
+                g_object_set_data( G_OBJECT( window ), "hwg_min_by_main", GINT_TO_POINTER( 1 ) );
+                /* Some compositors refuse to minimize a modal window: drop modal meanwhile */
+                if( gtk_window_get_modal( window ) )
+                {
+                    g_object_set_data( G_OBJECT( window ), "hwg_was_modal", GINT_TO_POINTER( 1 ) );
+                    gtk_window_set_modal( window, FALSE );
+                }
+                gtk_window_minimize( window );
+            }
+        }
+        else if( g_object_get_data( G_OBJECT( window ), "hwg_min_by_main" ) )
+        {
+            /* Restore even if GTK already unmapped it while minimized */
+            g_object_set_data( G_OBJECT( window ), "hwg_min_by_main", NULL );
+            gtk_window_unminimize( window );
+            if( g_object_get_data( G_OBJECT( window ), "hwg_was_modal" ) )
+            {
+                g_object_set_data( G_OBJECT( window ), "hwg_was_modal", NULL );
+                gtk_window_set_modal( window, TRUE );
+            }
+            gtk_window_present( window );
+        }
+    }
+    g_list_free( tops );
+}
+
+static void cb_main_surface_state( GObject *surface, GParamSpec *pspec, gpointer user_data )
+{
+    GtkWindow *main_window = GTK_WINDOW( user_data );
+    GdkToplevelState state;
+    gboolean minimized;
+
+    HB_SYMBOL_UNUSED( pspec );
+    if( hwg_is_dead( G_OBJECT( main_window ) ) || !GDK_IS_TOPLEVEL( surface ) )
+        return;
+
+    state = gdk_toplevel_get_state( GDK_TOPLEVEL( surface ) );
+    minimized = ( state & GDK_TOPLEVEL_STATE_MINIMIZED ) != 0;
+    #if GTK_CHECK_VERSION(4,12,0)
+    /* Wayland never reports MINIMIZED; a minimized toplevel is reported as SUSPENDED */
+    if( state & GDK_TOPLEVEL_STATE_SUSPENDED )
+        minimized = TRUE;
+    #endif
+    if( minimized == s_main_minimized )
+        return;
+    s_main_minimized = minimized;
+    s_main_mapped = !minimized;
+    hwg_set_owned_windows_minimized( main_window, minimized );
+}
+
+static void cb_main_widget_mapped( GObject *widget, GParamSpec *pspec, gpointer user_data )
+{
+    gboolean mapped;
+    GtkWindow *main_window = GTK_WINDOW( widget );
+
+    HB_SYMBOL_UNUSED( pspec );
+    HB_SYMBOL_UNUSED( user_data );
+    if( hwg_is_dead( G_OBJECT( main_window ) ) )
+        return;
+
+    mapped = gtk_widget_get_mapped( GTK_WIDGET( main_window ) );
+    if( mapped == s_main_mapped )
+        return;
+    s_main_mapped = mapped;
+    s_main_minimized = !mapped;
+    hwg_set_owned_windows_minimized( main_window, !mapped );
+}
+
+static void cb_main_window_realize( GtkWidget *widget, gpointer user_data )
+{
+    GdkSurface *surface;
+    HB_SYMBOL_UNUSED( user_data );
+
+    surface = gtk_native_get_surface( GTK_NATIVE( widget ) );
+    if( surface && GDK_IS_TOPLEVEL( surface ) &&
+        !g_object_get_data( G_OBJECT( surface ), "hwg_main_state_handler" ) )
+    {
+        g_object_set_data( G_OBJECT( surface ), "hwg_main_state_handler", GINT_TO_POINTER( 1 ) );
+        g_signal_connect( surface, "notify::state",
+                          G_CALLBACK( cb_main_surface_state ), widget );
+        s_main_minimized = FALSE;
+        s_main_mapped = gtk_widget_get_mapped( widget );
+    }
+}
 
 
 static GLogWriterOutput
@@ -330,7 +452,7 @@ static gboolean hwg_is_toplevel( GtkWidget *w )
 gboolean hwg_can_show_widget( GtkWidget *widget )
 {
     return !hwg_is_dead( (GObject *) widget ) && GTK_IS_WIDGET( widget ) &&
-           ( !GTK_IS_WINDOW( widget ) || hwg_is_toplevel( widget ) );
+    ( !GTK_IS_WINDOW( widget ) || hwg_is_toplevel( widget ) );
 }
 
 
@@ -605,8 +727,10 @@ static void cb_focus_enter( GtkEventControllerFocus *ctl, gpointer user_data )
         if( s_pLastFocusedWidget != w )
         {
             if( s_pLastFocusedWidget )
+            {
                 g_object_remove_weak_pointer( G_OBJECT( s_pLastFocusedWidget ),
                                               (gpointer *) &s_pLastFocusedWidget );
+            }
             s_pLastFocusedWidget = w;
             g_object_add_weak_pointer( G_OBJECT( w ),
                                        (gpointer *) &s_pLastFocusedWidget );
@@ -1753,6 +1877,10 @@ HB_FUNC( HWG_INITMAINWINDOW )
         fflush( stderr );
     }
     hMainWindow = hWnd;
+    g_signal_connect( hWnd, "realize",
+                      G_CALLBACK( cb_main_window_realize ), NULL );
+    g_signal_connect( hWnd, "notify::mapped",
+                      G_CALLBACK( cb_main_widget_mapped ), NULL );
     HB_RETHANDLE( hWnd );
 }
 
@@ -2120,9 +2248,9 @@ HB_FUNC( HWG_SETFOCUS )
             GtkWidget *widget = GTK_WIDGET( hObj );
 
             /* Guard against destroyed-but-not-yet-finalized widgets:
-             G TK_IS_WIDGET still returns TRUE on a corpse, but   ***
-             gtk_widget_grab_focus would then crash inside
-             gtk_widget_get_native.  Require an attached root. */
+             *             G TK_IS_WIDGET still returns TRUE on a corpse, but   ***
+             *             gtk_widget_grab_focus would then crash inside
+             *             gtk_widget_get_native.  Require an attached root. */
             if( gtk_widget_get_root( widget ) != NULL &&
                 gtk_widget_get_parent( widget ) != NULL )
             {
@@ -2216,17 +2344,34 @@ HB_FUNC( HWG_DESTROYWINDOW )
 }
 
 
-void hwg_set_modal( GtkWindow * hDlg, GtkWindow * hParent )
+void hwg_set_modal( GtkWindow * hDlg, GtkWindow * hParent, gboolean lModal )
 {
-    gtk_window_set_modal( hDlg, TRUE );
-    if( hParent )
-        gtk_window_set_transient_for( hDlg, hParent );
+    GtkWindow *owner = NULL;
+
+    gtk_window_set_modal( hDlg, lModal );
+
+    /* hParent may be a control handle (not a toplevel): resolve its window */
+    if( hParent && G_IS_OBJECT( hParent ) && !hwg_is_dead( G_OBJECT( hParent ) ) &&
+        GTK_IS_WIDGET( hParent ) )
+    {
+        GtkRoot *root = gtk_widget_get_root( GTK_WIDGET( hParent ) );
+        if( root && GTK_IS_WINDOW( root ) )
+            owner = GTK_WINDOW( root );
+    }
+
+    /* No usable owner: fall back to the main window so the WM can group them */
+    if( !owner && hMainWindow && !hwg_is_dead( (GObject*) hMainWindow ) )
+        owner = GTK_WINDOW( hMainWindow );
+
+    if( owner && owner != hDlg )
+        gtk_window_set_transient_for( hDlg, owner );
 }
 
 HB_FUNC( HWG_SET_MODAL )
 {
     hwg_set_modal( (GtkWindow*) HB_PARHANDLE( 1 ),
-                   (GtkWindow*) ( ( !HB_ISNIL( 2 ) ) ? HB_PARHANDLE( 2 ) : NULL ) );
+                   (GtkWindow*) ( ( !HB_ISNIL( 2 ) ) ? HB_PARHANDLE( 2 ) : NULL ),
+                   HB_ISNIL( 3 ) ? TRUE : hb_parl( 3 ) );
 }
 
 HB_FUNC( HWG_WINDOWSETRESIZE )
