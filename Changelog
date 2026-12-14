@@ -2,12 +2,6 @@
  * $Id$
  */
 
-2026-12-14 00:00 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
-  * source/gtk4/control.c
-  * source/gtk4/hbrowse.prg
-    ! Position the inline browse GET from GTK widget coordinates and
-      preserve right alignment when editing right-justified cells.
-
 /* Use this format for the entry headers:
    YYYY-MM-DD HH:MM UTC[-|+]hhmm Your Full Name <your_email@address>
    For example:
@@ -20,6 +14,12 @@
  "oldlogs".
  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 */
+
+2026-12-14 00:00 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
+  * source/gtk4/control.c
+  * source/gtk4/hbrowse.prg
+    ! Position the inline browse GET from GTK widget coordinates and
+      preserve right alignment when editing right-justified cells.
 
 2026-12-13 16:03 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
   * source/winapi/hradio.prg
