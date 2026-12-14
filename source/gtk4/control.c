@@ -113,6 +113,28 @@ GtkFixed *getFixedBox( GObject *handle )
     return (GtkFixed*) g_object_get_data( handle, "fbox" );
 }
 
+HB_FUNC( HWG_WIDGETOFFSET )
+{
+    GtkWidget *widget = (GtkWidget*) HB_PARHANDLE( 1 );
+    GtkWidget *parent = (GtkWidget*) HB_PARHANDLE( 2 );
+    GtkFixed  *target = parent ? getFixedBox( (GObject*) parent ) : NULL;
+    graphene_point_t point = GRAPHENE_POINT_INIT( 0, 0 );
+    graphene_point_t offset;
+    PHB_ITEM aOffset;
+
+    if( !widget || !target ||
+        !gtk_widget_compute_point( widget, GTK_WIDGET( target ), &point, &offset ) )
+    {
+        hb_ret();
+        return;
+    }
+
+    aOffset = hb_itemArrayNew( 2 );
+    hb_arraySetNI( aOffset, 1, (int) offset.x );
+    hb_arraySetNI( aOffset, 2, (int) offset.y );
+    hb_itemReturnRelease( aOffset );
+}
+
 static void hwg_toggle_signal_block( GtkWidget *w, gboolean block )
 {
     guint sig_id;

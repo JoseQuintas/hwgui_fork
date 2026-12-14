@@ -1998,7 +1998,7 @@ METHOD MouseWheel()  CLASS HBrowse
 METHOD Edit( wParam ) CLASS HBrowse
 
    LOCAL fipos, lRes, x1, y1, fif, nWidth, rowPos, lAppM := ::lAppMode
-   LOCAL oColumn, type, oEditorParent := ::oParent
+   LOCAL oColumn, type, oEditorParent := ::oParent, aOffset, nGetStyle
    LOCAL mvarbuff, bMemoMod, owb1, owb2, oModDlg, bclsbutt
    LOCAL lSaveMem
 
@@ -2057,21 +2057,30 @@ METHOD Edit( wParam ) CLASS HBrowse
          ::nGetRec := Eval( ::bRecno, Self )
          ::lEditing := .T.
 
-         y1 := y1 + ::nTop
-         x1 := x1 + ::nLeft
-
          IF __objHasMethod( ::oParent, "GetActivePage" )
-           oEditorParent := ::oParent:oParent
-           y1 += ::oParent:nTop + 5
-           x1 += ::oParent:nLeft + 5
-
-        ENDIF
+            oEditorParent := ::oParent:oParent
+            aOffset := hwg_WidgetOffset( ::area, oEditorParent:handle )
+            IF ValType( aOffset ) == "A" .AND. Len( aOffset ) >= 2
+               x1 += aOffset[1]
+               y1 += aOffset[2]
+            ELSE
+               x1 += ::nLeft + ::oParent:nLeft
+               y1 += ::nTop + ::oParent:nTop
+            ENDIF
+         ELSE
+            y1 += ::nTop
+            x1 += ::nLeft
+         ENDIF
 
         IF type <> "M"
+            nGetStyle := ES_AUTOHSCROLL
+            IF hb_BitAnd( oColumn:nJusLin, DT_RIGHT ) != 0
+               nGetStyle := hb_BitOr( nGetStyle, ES_RIGHT )
+            ENDIF
             @ x1, y1 GET ::oGet VAR ::varbuf      ;
                OF oEditorParent ;
                SIZE nWidth, ::height + 1      ;
-               STYLE ES_AUTOHSCROLL           ;
+               STYLE nGetStyle                  ;
                FONT ::oFont                   ;
                PICTURE oColumn:picture        ;
                VALID { ||VldBrwEdit( Self, fipos, lAppM ) }
