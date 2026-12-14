@@ -15,6 +15,23 @@
  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 */
 
+2026-12-14 19:06 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
+  * source/gtk4/window.c
+    ! Dialogs now follow the main window when it is minimized/restored
+      on Wayland. The compositor never reports GDK_TOPLEVEL_STATE_MINIMIZED
+      there, so GDK_TOPLEVEL_STATE_SUSPENDED (GTK >= 4.12) is also treated
+      as "minimized".
+    ! hwg_set_modal(): the dialog owner is now resolved to its toplevel
+      window (the parent handle may be a control) and falls back to the
+      main window, so gtk_window_set_transient_for() is always applied.
+    ! hwg_set_owned_windows_minimized(): modal dialogs are temporarily made
+      non-modal while minimized, since the compositor ignores minimize
+      requests for modal windows. Modality is restored on unminimize.
+      Dialogs minimized by the main window are tracked and restored even
+      if GTK already unmapped them.
+    ! cb_focus_enter(): added braces to fix a -Wmisleading-indentation
+      warning.
+
 2026-12-14 00:00 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
   * source/gtk4/hbrowse.prg
     ! Place the append editor directly after the last row actually drawn
