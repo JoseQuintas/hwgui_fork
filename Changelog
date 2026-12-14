@@ -16,6 +16,11 @@
 */
 
 2026-12-14 00:00 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
+  * source/gtk4/hbrowse.prg
+    ! Place the append editor directly after the last row actually drawn
+      in the browse instead of using the full database record count.
+
+2026-12-14 00:00 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
   * source/gtk4/control.c
   * source/gtk4/hbrowse.prg
     ! Position the inline browse GET from GTK widget coordinates and

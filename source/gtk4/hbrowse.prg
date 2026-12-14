@@ -2051,7 +2051,7 @@ METHOD Edit( wParam ) CLASS HBrowse
             IF ::rowCount == 0
                RETURN Nil
             ENDIF
-            rowPos := Min( ::nRecords, ::rowCount - 1 )
+            rowPos := Min( ::rowCurrCount, ::rowCount - 1 )
          ENDIF
          y1 := ::y1 + ( ::height + 1 ) * rowPos
          ::nGetRec := Eval( ::bRecno, Self )
