@@ -15,6 +15,19 @@
  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 */
 
+2026-12-15 00:29 UTC-0300 Itamar Lins
+  * source/winapi/window.c
+    + Dialogs are now minimized together with the main window and
+      restored when it is restored (s_SyncDialogsWithMain(), called
+      from WM_SIZE in s_MainWndProc() and s_FrameWndProc()). Dialogs
+      owned by the main window are left to Windows, and only the windows
+      minimized by this code are restored.
+  * source/winapi/dialog.c
+    + Modal dialogs created with WS_MINIMIZEBOX in the style now
+      minimize the main window (and with it the dialog) when their
+      own minimize button is clicked. The taskbar button cannot be
+      used while the dialog is modal, because the main window is disabled.
+
 2026-12-14 19:06 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
   * source/gtk4/window.c
     ! Dialogs now follow the main window when it is minimized/restored
