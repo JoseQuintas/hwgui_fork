@@ -13,10 +13,10 @@
 
 #include <commctrl.h>
 #if defined(__MINGW32__) || defined(__MINGW64__) || defined(__WATCOMC__)
-   #include <prsht.h>
+#include <prsht.h>
 #endif
 #if defined(__DMC__)
-   #define GetWindowLongPtr GetWindowLong
+#define GetWindowLongPtr GetWindowLong
 #endif
 
 #include "hbapiitm.h"
@@ -60,7 +60,7 @@ HB_FUNC( HWG_DIALOGBOX )
 }
 
 /*  Creates modeless dialog
- C reateDialog( hParentWindow, aDialog )                             *
+ C reateDialog( hParentWindow, aDialog )                             * *
  */
 HB_FUNC( HWG_CREATEDIALOG )
 {
@@ -307,7 +307,7 @@ HB_FUNC( HWG_GETNOTIFYCODE )
 
 
 /*
- S upport Ticket #55 (October 2022):                                  *
+ S upport Ticket #55 (October 2022):                                  **
  GCC >= 11 uses full 64 bit pointer,
 otherwise program crashes.
 
@@ -560,7 +560,7 @@ HB_FUNC( HWG_RELEASEDLGTEMPLATE )
 
 /* ~~~~~~~~~~~~~~~ Property sheets ~~~~~~~~~~~~~~~~~~~~~~~~~ */
 /* Test them with
- s amples\propsh.prg                                                  *
+ s amples\propsh.prg                                                  **
  */
 
 /*
@@ -685,20 +685,20 @@ HB_FUNC( HWG__PROPERTYSHEET )
       psh.hInstance  = ( HINSTANCE ) NULL;
 
       #if !defined(__BORLANDC__) || (__BORLANDC__ > 1424)
-         psh.pszIcon    = NULL;
+      psh.pszIcon    = NULL;
       #else
-         psh.DUMMYUNIONNAME.pszIcon = NULL;
+      psh.DUMMYUNIONNAME.pszIcon = NULL;
       #endif
 
       psh.pszCaption = HB_PARSTR( 4, &hCaption, NULL );
       psh.nPages     = nPages;
 
       #if !defined(__BORLANDC__) || (__BORLANDC__ > 1424)
-         psh.nStartPage = 0;
-         psh.phpage     = psp;
+      psh.nStartPage = 0;
+      psh.phpage     = psp;
       #else
-         psh.DUMMYUNIONNAME2.nStartPage = 0;
-         psh.DUMMYUNIONNAME3.phpage     = psp;
+      psh.DUMMYUNIONNAME2.nStartPage = 0;
+      psh.DUMMYUNIONNAME3.phpage     = psp;
       #endif
 
       psh.pfnCallback = NULL;
@@ -756,7 +756,7 @@ HB_FUNC( HWG_DLGBOXINDIRECT )
       if( pdlgtemplate )
       {
             /* If the received parent handle no longer refers to an existing
-             w indow, fall back to the main window handle (or NULL, if* that
+             w indow, fall back to the main window handle (or NULL, if** that
              doesn't exist either) instead of letting Windows silently
              refuse to create the dialog with an invalid hWndParent. */
             if( hParent && !IsWindow( hParent ) )
@@ -810,6 +810,21 @@ static INT_PTR CALLBACK s_ModalDlgProc( HWND hDlg, UINT uMsg, WPARAM wParam, LPA
                   return TRUE;
       }
 
+      /* A modal dialog disables the main window, so the user cannot minimize it
+       * from the taskbar (the dialog just flashes). If the dialog was created
+       * with WS_MINIMIZEBOX in its style, its minimize button minimizes the
+       * main window instead; Windows hides the owned dialog together with it,
+       * and window.c minimizes the dialogs that are not owned by the main window.
+       * Restoring is done by clicking the application icon in the taskbar. */
+      if( uMsg == WM_SYSCOMMAND && ( wParam & 0xFFF0 ) == SC_MINIMIZE &&
+            ( GetWindowLongPtr( hDlg, GWL_STYLE ) & WS_MINIMIZEBOX ) &&
+            aWindows[0] && IsWindow( aWindows[0] ) && !IsIconic( aWindows[0] ) )
+      {
+            ShowWindow( aWindows[0], SW_MINIMIZE );
+            SetWindowLongPtr( hDlg, DWLP_MSGRESULT, 0 );
+            return TRUE;
+      }
+
       if( uMsg == WM_INITDIALOG )
       {
             PHB_ITEM temp;
@@ -825,7 +840,7 @@ static INT_PTR CALLBACK s_ModalDlgProc( HWND hDlg, UINT uMsg, WPARAM wParam, LPA
             SetWindowObject( hDlg, ( PHB_ITEM ) lParam );
 
             /* Apply captions too large for the 16-bit DLGTEMPLATE, now that
-             the window and its child controls already exist */
+             t he window and its child controls already exist */
              s_FixupLargeCaptions( hDlg, ( PHB_ITEM ) lParam );
       }
 
@@ -907,7 +922,7 @@ static INT_PTR CALLBACK s_DlgProc( HWND hDlg, UINT uMsg, WPARAM wParam, LPARAM l
             SetWindowObject( hDlg, ( PHB_ITEM ) lParam );
 
             /* Apply captions too large for the 16-bit DLGTEMPLATE, now that
-             the window and its child controls already exist */
+             t he window and its child controls already exist */
              s_FixupLargeCaptions( hDlg, ( PHB_ITEM ) lParam );
 
              if( iDialogs == s_nDialogs )
@@ -1057,12 +1072,12 @@ static INT_PTR CALLBACK s_PSPProc( HWND hDlg, UINT uMsg, WPARAM wParam, LPARAM l
             hb_vmPushLong( ( LONG ) uMsg );
 
             /* lParam (the PROPSHEETPAGE* for this page) is passed through
-               like every other message now - nothing in the .prg side
-               (InitModalDlg() in hdialog.prg) reads WM_INITDIALOG's
-               wParam/lParam anyway (both HB_SYMBOL_UNUSED there), so this
-               was silently harmless, but the previous "push pObject twice"
-               was still wrong and would have handed the wrong value to
-               any WM_INITDIALOG handler that started reading lParam. */
+             l ike every other message now - nothing in the .prg side *
+             (InitModalDlg() in hdialog.prg) reads WM_INITDIALOG's
+             wParam/lParam anyway (both HB_SYMBOL_UNUSED there), so this
+             was silently harmless, but the previous "push pObject twice"
+             was still wrong and would have handed the wrong value to
+             any WM_INITDIALOG handler that started reading lParam. */
             HB_PUSHITEM( wParam );
             HB_PUSHITEM( lParam );
 
