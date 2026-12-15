@@ -475,7 +475,7 @@ STATIC FUNCTION onCtlColor( oWnd, wParam, lParam )
       ENDIF
       IF hwg_bitand( oCtrl:extStyle, WS_EX_TRANSPARENT ) != 0
          hwg_SetTransparentMode( wParam, .T. )
-         RETURN 0
+         RETURN hwg_GetStockBrush( 5 )
       ELSE
          IF oCtrl:bcolor != NIL
             hwg_Setbkcolor( wParam, oCtrl:bcolor )

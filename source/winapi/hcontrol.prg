@@ -323,7 +323,11 @@ METHOD New( oWndParent, nId, nStyle, nLeft, nTop, nWidth, nHeight, ;
    IF lTransp != NIL .AND. lTransp
       ::extStyle += WS_EX_TRANSPARENT
       ::nStyleDraw := iif( Empty( nStyle ), 0, nStyle )
-      nStyle := SS_OWNERDRAW
+      /* Plain automatic transparent SAYs use the native STATIC painter.
+       * Owner-draw plus parent repaint caused visible flicker on refresh. */
+      IF !lAutoTransp
+         nStyle := SS_OWNERDRAW
+      ENDIF
    ENDIF
 
    /* Enabling style for tooltips */
@@ -561,12 +565,8 @@ METHOD SetText( c ) CLASS HStatic
 
    IF hwg_bitand( ::extStyle, WS_EX_TRANSPARENT ) != 0
 
-      /* Restore the parent background before repainting
-       * transparent labels. */
+      /* Refresh schedules both the background and label as needed. */
       ::Refresh()
-
-      hwg_Redrawwindow( ::handle, ;
-         RDW_INVALIDATE + RDW_UPDATENOW + RDW_NOERASE )
 
    ELSEIF hwg_bitand( ::style, 0x1F ) == SS_OWNERDRAW
 
@@ -587,8 +587,14 @@ METHOD Move( x1, y1, width, height ) CLASS HStatic
 METHOD Refresh() CLASS HStatic
 
    IF hwg_bitand( ::extStyle, WS_EX_TRANSPARENT ) != 0
-      hwg_Invalidaterect( ::oParent:handle, 1, ::nLeft, ::nTop, ::nLeft + ::nWidth, ::nTop + ::nHeight )
-      hwg_Sendmessage( ::oParent:handle, WM_PAINT, 0, 0 )
+      IF hwg_bitand( ::style, 0x1F ) == SS_OWNERDRAW
+         /* Owner-draw transparencies need the parent background first. */
+         hwg_Invalidaterect( ::oParent:handle, .F., ::nLeft, ::nTop, ::nLeft + ::nWidth, ::nTop + ::nHeight )
+         hwg_Invalidaterect( ::handle, .F. )
+      ELSE
+         /* Native STATIC controls repaint their own text without erasing. */
+         hwg_Invalidaterect( ::handle, .F. )
+      ENDIF
    ELSE
       ::Super:Refresh()
    ENDIF

@@ -15,6 +15,14 @@
  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 */
 
+2026-12-15 20:44 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
+  * source/winapi/hcontrol.prg
+    ! Keep plain automatic transparent SAY controls as native STATICs.
+      Refresh the label without synchronous parent repaint to prevent
+      flicker when the browse selection changes.
+  * source/winapi/hcwindow.prg
+    ! Return a valid NULL_BRUSH for transparent WM_CTLCOLORSTATIC controls.
+
 2026-12-15 00:29 UTC-0300 Itamar Lins
   * source/winapi/window.c
     + Dialogs are now minimized together with the main window and
