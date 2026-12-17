@@ -49,7 +49,12 @@ static char *s_tooltip;
 static void sni_activate( void )
 {
    if( s_notify && HB_IS_BLOCK( s_notify ) )
+   {
+      gboolean bWasVisible = s_window && gtk_widget_get_visible( s_window );
       hb_vmEvalBlock( s_notify );
+      if( ! bWasVisible && s_window && gtk_widget_get_visible( s_window ) )
+         gtk_window_present( GTK_WINDOW( s_window ) );
+   }
    else if( s_window && GTK_IS_WINDOW( s_window ) )
    {
       gboolean bVisible = gtk_widget_get_visible( s_window );

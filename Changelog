@@ -15,6 +15,12 @@
  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 */
 
+2026-12-17 00:38 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
+  * source/gtk4/hwindow.prg
+    ! Keep the hidden state in sync when the main window is closed to the tray.
+  * source/gtk4/tray.c
+    ! Present the window after a StatusNotifier activation callback restores it.
+
 2026-12-17 00:24 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
   * source/gtk4/hwindow.prg
     + Register the GTK4 main window with the session StatusNotifierWatcher;

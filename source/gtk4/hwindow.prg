@@ -376,7 +376,7 @@ METHOD InitTray( oNotifyIcon, bNotify, oNotifyMenu, cTooltip ) CLASS HMainWindow
 STATIC FUNCTION onCloseRequest( oWnd )
 
    IF oWnd:lTray
-      hwg_Hidewindow( oWnd:handle )
+      oWnd:Hide()
       RETURN .F.
    ENDIF
 
