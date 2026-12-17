@@ -1386,8 +1386,17 @@ HB_FUNC( HWG_CREATECOMBO )
     GtkWidget *hCtrl;
     GtkWidget *entry = NULL;
     gint iText = ( ( hb_parni( 3 ) & 1 ) == 0 );
+    gint nWidth = hb_parni( 6 );
     unsigned long ulStyle = (unsigned long) hb_parni( 3 );
     GtkFixed *box = getFixedBox( (GObject*) HB_PARHANDLE( 1 ) );
+
+    /* GTK 4.22.2 (Ubuntu 26.04) has a wider natural size for compact
+     * combo boxes than the updated 4.22.4 used by Ubuntu 26.10.  Keep
+     * the 26.10 layout unchanged and reduce a 70px request to 60px on
+     * the affected GTK release. */
+    if( gtk_get_major_version() == 4 && gtk_get_minor_version() == 22 &&
+        gtk_get_micro_version() <= 2 && nWidth == 70 )
+        nWidth = 60;
 
     hCtrl = gtk_combo_box_text_new_with_entry();
     if( !iText )
@@ -1398,9 +1407,9 @@ HB_FUNC( HWG_CREATECOMBO )
     }
     if( box )
         gtk_fixed_put( box, hCtrl, hb_parni( 4 ), hb_parni( 5 ) );
-    hwg_set_size_request( hCtrl, hb_parni( 6 ), hb_parni( 7 ) );
+    hwg_set_size_request( hCtrl, nWidth, hb_parni( 7 ) );
     g_object_set_data( G_OBJECT( hCtrl ), "hwg_requested_width",
-                       GINT_TO_POINTER( hb_parni( 6 ) ) );
+                       GINT_TO_POINTER( nWidth ) );
 
     (void) hwg_install_widget_events( hCtrl, FALSE );
     entry = gtk_combo_box_get_child( GTK_COMBO_BOX( hCtrl ) );

@@ -22,6 +22,11 @@
   * source/gtk4/window.c
     ! Preserve the GTK theme's focus indicator on entry controls.
 
+2026-12-16 23:09 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
+  * source/gtk4/control.c
+    ! Reduce combo boxes requested at 70px to 60px on GTK 4.22.2, where
+      the theme's natural width is excessive. Keep GTK 4.22.4 unchanged.
+
 2026-12-16 23:00 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
   * source/gtk4/window.c
     ! Set the GTK4 insertion caret color from the entry text color so it
