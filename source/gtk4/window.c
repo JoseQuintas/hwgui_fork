@@ -71,6 +71,7 @@
 #include "warnings.h"
 
 extern int hb_setGetConfirm( void );
+extern gboolean hwg_draw_should_use_dark_mode( void );
 
 #define WM_MOVE                           3
 #define WM_SIZE                           5
@@ -1788,6 +1789,16 @@ HB_FUNC( HWG_GTK_INIT )
     g_set_application_name( "SCI" );
 
     gtk_init();
+
+    /* GTK4 themes that provide a dark variant need the application hint.
+     * The desktop color-scheme is authoritative; setting this before any
+     * HWGUI toplevel is created keeps main windows and dialogs consistent. */
+    {
+        GtkSettings *settings = gtk_settings_get_default();
+        if( settings )
+            g_object_set( settings, "gtk-application-prefer-dark-theme",
+                          hwg_draw_should_use_dark_mode(), NULL );
+    }
 
     hwg_install_entry_css();
     hwg_install_scrollbar_css();

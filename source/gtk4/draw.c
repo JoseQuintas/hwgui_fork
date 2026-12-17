@@ -2481,7 +2481,7 @@ HB_FUNC( HWG_LOADSVGSTRING )
 /* =====================================================================
  *  Dark Mode and missing stubs for GTK4
  * ===================================================================== */
-static gboolean hwg_draw_should_use_dark_mode( void )
+gboolean hwg_draw_should_use_dark_mode( void )
 {
     GSettings *desktopSettings;
     gchar     *scheme;

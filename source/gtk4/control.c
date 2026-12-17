@@ -1304,6 +1304,70 @@ static gboolean hwg_combo_seek_idle( gpointer data )
 }
 
 
+/* GTK themes can give GtkComboBox a natural width larger than HWGUI's
+ * requested SIZE. Keep that request unchanged on themes where it already
+ * fits; only compact the internal entry/arrow when the natural width would
+ * otherwise make the control wider than requested. */
+static GtkCssProvider *s_ComboCompactCss = NULL;
+
+static void hwg_install_combo_compact_css( void )
+{
+    GdkDisplay *display = gdk_display_get_default();
+
+    if( s_ComboCompactCss || !display )
+        return;
+
+    s_ComboCompactCss = gtk_css_provider_new();
+    gtk_css_provider_load_from_string( s_ComboCompactCss,
+        "combobox.hwg-compact { min-width: 0; padding: 0; }"
+        "combobox.hwg-compact > box { min-width: 0; }"
+        "combobox.hwg-compact entry {"
+        " min-width: 0; padding-left: 2px; padding-right: 2px; }"
+        "combobox.hwg-compact button {"
+        " min-width: 20px; padding-left: 2px; padding-right: 2px; }" );
+    gtk_style_context_add_provider_for_display(
+        display, GTK_STYLE_PROVIDER( s_ComboCompactCss ),
+        GTK_STYLE_PROVIDER_PRIORITY_USER );
+}
+static void hwg_compact_combo_if_needed( GtkWidget *combo )
+{
+    gint requestedWidth;
+
+    if( !combo || !GTK_IS_COMBO_BOX( combo ) ||
+        gtk_widget_has_css_class( combo, "hwg-compact" ) )
+        return;
+
+    requestedWidth = GPOINTER_TO_INT(
+        g_object_get_data( G_OBJECT( combo ), "hwg_requested_width" ) );
+    if( requestedWidth <= 0 || gtk_widget_get_width( combo ) <= requestedWidth )
+        return;
+
+    hwg_install_combo_compact_css();
+    gtk_widget_add_css_class( combo, "hwg-compact" );
+    gtk_widget_set_hexpand( combo, FALSE );
+    gtk_widget_set_halign( combo, GTK_ALIGN_START );
+    gtk_widget_queue_resize( combo );
+}
+
+static gboolean hwg_combo_width_idle( gpointer data )
+{
+    GtkWidget *combo = GTK_WIDGET( data );
+    hwg_compact_combo_if_needed( combo );
+    g_object_unref( combo );
+    return G_SOURCE_REMOVE;
+}
+
+static void hwg_combo_map_check( GObject *object, GParamSpec *pspec,
+                                 gpointer user_data )
+{
+    GtkWidget *combo = GTK_WIDGET( object );
+
+    HB_SYMBOL_UNUSED( pspec );
+    HB_SYMBOL_UNUSED( user_data );
+    if( gtk_widget_get_mapped( combo ) )
+        g_idle_add( hwg_combo_width_idle, g_object_ref( combo ) );
+}
+
 /* =====================================================================
  *  HWG_CREATECOMBO
  * ===================================================================== */
@@ -1325,6 +1389,8 @@ HB_FUNC( HWG_CREATECOMBO )
     if( box )
         gtk_fixed_put( box, hCtrl, hb_parni( 4 ), hb_parni( 5 ) );
     hwg_set_size_request( hCtrl, hb_parni( 6 ), hb_parni( 7 ) );
+    g_object_set_data( G_OBJECT( hCtrl ), "hwg_requested_width",
+                       GINT_TO_POINTER( hb_parni( 6 ) ) );
 
     (void) hwg_install_widget_events( hCtrl, FALSE );
     entry = gtk_combo_box_get_child( GTK_COMBO_BOX( hCtrl ) );
@@ -1393,6 +1459,15 @@ HB_FUNC( HWG_COMBOSETARRAY )
         }
         g_object_set_data( (GObject*) hCtrl, "kol",
                            GSIZE_TO_POINTER( ulLen ) );
+        if( gtk_widget_get_mapped( hCtrl ) )
+            hwg_compact_combo_if_needed( hCtrl );
+        else if( !g_object_get_data( G_OBJECT( hCtrl ), "hwg_map_check" ) )
+        {
+            g_object_set_data( G_OBJECT( hCtrl ), "hwg_map_check",
+                               GINT_TO_POINTER( 1 ) );
+            g_signal_connect( hCtrl, "notify::mapped",
+                              G_CALLBACK( hwg_combo_map_check ), NULL );
+        }
     }
 }
 

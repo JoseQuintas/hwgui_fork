@@ -15,6 +15,16 @@
  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 */
 
+2026-12-16 22:45 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
+  * source/gtk4/control.c
+    ! Compact combo boxes only when their allocated width exceeds the
+      requested SIZE, preserving themes where the requested width already fits.
+  * source/gtk4/draw.c
+    * Export the GTK4 desktop dark-scheme helper for window initialization.
+  * source/gtk4/window.c
+    ! Apply the desktop dark preference before creating top-level windows
+      so dialogs and main windows follow the selected GTK theme.
+
 2026-12-16 22:18 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
   * source/gtk4/draw.c
     ! Detect the desktop dark color scheme before falling back to the
