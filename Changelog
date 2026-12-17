@@ -15,6 +15,11 @@
  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 */
 
+2026-12-17 00:50 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
+  * source/gtk4/hwindow.prg
+    ! Honor NOSHOW for GTK4 main windows so applications can start hidden
+      with an active system tray item.
+
 2026-12-17 00:38 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
   * source/gtk4/hwindow.prg
     ! Keep the hidden state in sync when the main window is closed to the tray.

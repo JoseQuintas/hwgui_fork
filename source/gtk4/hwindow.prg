@@ -305,7 +305,7 @@ METHOD Activate( lShow, lMaximize, lMinimize, lCentered, bActivate ) CLASS HMain
 
    LOCAL aCoors, aRect
 
-   HB_SYMBOL_UNUSED(lShow)
+   lShow := ( lShow == Nil .OR. lShow )
 
    hwg_CreateGetList( Self )
 
@@ -342,6 +342,9 @@ METHOD Activate( lShow, lMaximize, lMinimize, lCentered, bActivate ) CLASS HMain
          ::Center()
       ENDIF
       hwg_HideHidden( Self )
+      IF ! lShow
+         ::Hide()
+      ENDIF
       Hwg_ActivateMainWindow( ::handle )
    ENDIF
 
