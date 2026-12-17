@@ -15,6 +15,12 @@
  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 */
 
+2026-12-16 22:18 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
+  * source/gtk4/draw.c
+    ! Detect the desktop dark color scheme before falling back to the
+      legacy GTK preference in HWG_SHOULDAPPSUSEDARKMODE(), keeping
+      custom GTK4 palettes consistent with the control theme.
+
 2026-12-15 20:44 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
   * source/winapi/hcontrol.prg
     ! Keep plain automatic transparent SAY controls as native STATICs.

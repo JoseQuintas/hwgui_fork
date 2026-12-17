@@ -2481,13 +2481,41 @@ HB_FUNC( HWG_LOADSVGSTRING )
 /* =====================================================================
  *  Dark Mode and missing stubs for GTK4
  * ===================================================================== */
+static gboolean hwg_draw_should_use_dark_mode( void )
+{
+    GSettings *desktopSettings;
+    gchar     *scheme;
+    gboolean   dark = FALSE;
+
+    /* Match control.c: GTK4 desktop preference is exposed through
+     * org.gnome.desktop.interface, including on desktops using portals. */
+    desktopSettings = g_settings_new( "org.gnome.desktop.interface" );
+    if( desktopSettings )
+    {
+        scheme = g_settings_get_string( desktopSettings, "color-scheme" );
+        if( scheme )
+        {
+            dark = ( g_strcmp0( scheme, "prefer-dark" ) == 0 );
+            g_free( scheme );
+        }
+        g_object_unref( desktopSettings );
+    }
+
+    /* Keep compatibility with apps that explicitly set the old GTK hint. */
+    if( !dark )
+    {
+        GtkSettings *settings = gtk_settings_get_default();
+        if( settings )
+            g_object_get( settings, "gtk-application-prefer-dark-theme",
+                          &dark, NULL );
+    }
+
+    return dark;
+}
+
 HB_FUNC( HWG_SHOULDAPPSUSEDARKMODE )
 {
-    GtkSettings *settings = gtk_settings_get_default();
-    gboolean dark = FALSE;
-    if( settings )
-        g_object_get( settings, "gtk-application-prefer-dark-theme", &dark, NULL );
-    hb_retl( dark );
+    hb_retl( hwg_draw_should_use_dark_mode() );
 }
 
 HB_FUNC( HWG_DARKTHEMECOLOR )
