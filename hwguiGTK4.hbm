@@ -103,6 +103,7 @@ source/cross/shellapi.c
 {unix}source/gtk4/misc.c
 {unix}source/gtk4/inter.c
 {unix}source/gtk4/listbox.c
+{unix}source/gtk4/tray.c
 
 {unix}source/cross/common.prg
 {unix}source/cross/hbincnt.prg

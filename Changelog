@@ -15,6 +15,16 @@
  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 */
 
+2026-12-17 00:24 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
+  * source/gtk4/hwindow.prg
+    + Register the GTK4 main window with the session StatusNotifierWatcher;
+      activation toggles the window and close hides it when tray support is active.
+  + source/gtk4/tray.c
+    + Implement the StatusNotifierItem D-Bus interface for KDE and other
+      compatible desktop system trays.
+  * hwguiGTK4.hbm
+    + Include the GTK4 StatusNotifierItem implementation in the build.
+
 2026-12-16 22:59 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
   * source/gtk4/control.c
     ! Measure a combo's natural width before deciding whether its contents

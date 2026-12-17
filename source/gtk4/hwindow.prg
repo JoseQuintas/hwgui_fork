@@ -248,7 +248,7 @@ CLASS HMainWindow INHERIT HWindow
       { |o, w, l|onGetFocus( o, w, l ) },       ;
       { |o, w, l|hwg_onMove( o, w, l ) },       ;
       { |o, w, l|hwg_onWndSize( o, w, l ) },    ;
-      { |o|hwg_ReleaseAllWindows( o:handle ) }, ;
+      { |o|onCloseRequest( o ) },              ;
       { |o|onDestroy( o ) }                 ;
       } ;
       }
@@ -260,7 +260,7 @@ CLASS HMainWindow INHERIT HWindow
       cAppName, oBmp, cHelp, nHelpId, bColor, nExclude )
    METHOD Activate( lShow, lMaximize, lMinimize, lCentered, bActivate )
    METHOD onEvent( msg, wParam, lParam )
-   METHOD InitTray()
+   METHOD InitTray( oNotifyIcon, bNotify, oNotifyMenu, cTooltip )
    METHOD DEICONIFY()
    METHOD ICONIFY()
 
@@ -361,9 +361,26 @@ METHOD onEvent( msg, wParam, lParam )  CLASS HMainWindow
 
    RETURN 0
 
-METHOD InitTray() CLASS HMainWindow
+METHOD InitTray( oNotifyIcon, bNotify, oNotifyMenu, cTooltip ) CLASS HMainWindow
 
-   RETURN Nil
+   ::oNotifyIcon := oNotifyIcon
+   ::bNotify := bNotify
+   ::oNotifyMenu := oNotifyMenu
+   IF cTooltip == Nil
+      cTooltip := ::title
+   ENDIF
+   ::lTray := hwg_StatusNotifierInit( ::handle, ::title, "network-server", cTooltip, bNotify )
+
+   RETURN ::lTray
+
+STATIC FUNCTION onCloseRequest( oWnd )
+
+   IF oWnd:lTray
+      hwg_Hidewindow( oWnd:handle )
+      RETURN .F.
+   ENDIF
+
+   RETURN hwg_ReleaseAllWindows( oWnd:handle )
 
 METHOD DEICONIFY() CLASS HMainWindow
    hwg_deiconify(::handle)
