@@ -1775,16 +1775,9 @@ HB_FUNC( HWG_GTK_INIT )
     setlocale( LC_CTYPE,   "C.UTF-8" );
     setlocale( LC_NUMERIC, "C" );
 
-    /*
-     * Wayland identifies applications by app_id.  Setting the program
-     * name explicitly makes the compositor look for sciwin.desktop
-     * in the standard locations.  X11 ignores it.  The executable
-     * name is used otherwise -- which on some systems does not match
-     * the installed .desktop file, so the compositor falls back to
-     * the generic icon.
-     */
-    g_set_prgname( "sciwin" );
-    g_set_application_name( "SCI" );
+    /* Keep GLib's executable-derived program name.  HWGUI is used by
+     * applications other than SCIWIN, so a fixed app_id here would make
+     * GTK diagnostics and Wayland identify every program as "sciwin". */
 
     gtk_init();
 
