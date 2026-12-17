@@ -791,6 +791,7 @@ HB_FUNC( HWG_CREATEEDIT )
     if( ulStyle & ES_MULTILINE )
     {
         hCtrl = gtk_text_view_new();
+        gtk_widget_set_cursor_from_name( hCtrl, "text" );
         g_object_set_data( (GObject*) hCtrl, "multi", (gpointer) 1 );
 
         if( ulStyle & ES_READONLY )
@@ -812,6 +813,7 @@ HB_FUNC( HWG_CREATEEDIT )
     else
     {
         hCtrl = gtk_entry_new();
+        gtk_widget_set_cursor_from_name( hCtrl, "text" );
         if( ulStyle & ES_PASSWORD )
             gtk_entry_set_visibility( GTK_ENTRY( hCtrl ), FALSE );
         if( ulStyle & ES_RIGHT )
@@ -1331,7 +1333,8 @@ static void hwg_install_combo_compact_css( void )
 }
 static void hwg_compact_combo_if_needed( GtkWidget *combo )
 {
-    gint requestedWidth;
+    gint requestedWidth, minWidth = 0, naturalWidth = 0;
+    gint allocatedWidth, measuredWidth;
 
     if( !combo || !GTK_IS_COMBO_BOX( combo ) ||
         gtk_widget_has_css_class( combo, "hwg-compact" ) )
@@ -1339,7 +1342,14 @@ static void hwg_compact_combo_if_needed( GtkWidget *combo )
 
     requestedWidth = GPOINTER_TO_INT(
         g_object_get_data( G_OBJECT( combo ), "hwg_requested_width" ) );
-    if( requestedWidth <= 0 || gtk_widget_get_width( combo ) <= requestedWidth )
+    if( requestedWidth <= 0 )
+        return;
+
+    allocatedWidth = gtk_widget_get_width( combo );
+    gtk_widget_measure( combo, GTK_ORIENTATION_HORIZONTAL, -1,
+                        &minWidth, &naturalWidth, NULL, NULL );
+    measuredWidth = MAX( minWidth, naturalWidth );
+    if( allocatedWidth <= requestedWidth && measuredWidth <= requestedWidth )
         return;
 
     hwg_install_combo_compact_css();
@@ -1397,6 +1407,8 @@ HB_FUNC( HWG_CREATECOMBO )
     if( entry && GTK_IS_WIDGET( entry ) )
     {
         (void) hwg_install_widget_events( entry, FALSE );
+        if( GTK_IS_EDITABLE( entry ) )
+            gtk_widget_set_cursor_from_name( entry, "text" );
 
         /* ES_UPPERCASE from the style: force the entry content to
          * uppercase on every change.  Works both for text typed by
