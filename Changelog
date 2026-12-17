@@ -22,6 +22,11 @@
   * source/gtk4/window.c
     ! Preserve the GTK theme's focus indicator on entry controls.
 
+2026-12-16 23:00 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
+  * source/gtk4/window.c
+    ! Set the GTK4 insertion caret color from the entry text color so it
+      remains visible in GETs with custom foreground and background colors.
+
 2026-12-16 22:45 UTC-0300 Itamar Lins (itamarlins/at/gmail.com)
   * source/gtk4/control.c
     ! Compact combo boxes only when their allocated width exceeds the

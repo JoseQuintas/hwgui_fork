@@ -479,6 +479,7 @@ static void hwg_install_entry_css( void )
                                        "  margin: 0;"
                                        "  border-width: 1px;"
                                        "  border-radius: 4px;"
+                                       "  caret-color: currentColor;"
                                        "}"
 
                                        "entry:focus,"
@@ -492,6 +493,7 @@ static void hwg_install_entry_css( void )
                                        "  margin: 0;"
                                        "  border-width: 1px;"
                                        "  border-radius: 4px;"
+                                       "  caret-color: currentColor;"
                                        "}"
 
                                        /* SAY with WS_BORDER: visible frame and
